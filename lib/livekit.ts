@@ -1,0 +1,38 @@
+import { AccessToken, EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient, S3Upload } from "livekit-server-sdk";
+
+const httpUrl = () => (process.env.NEXT_PUBLIC_LIVEKIT_URL ?? "").replace(/^wss:/, "https:").replace(/^ws:/, "http:");
+const key = () => process.env.LIVEKIT_API_KEY!;
+const secret = () => process.env.LIVEKIT_API_SECRET!;
+
+export async function makeToken(opts: { identity: string; name: string; room: string; publish: boolean }) {
+  const at = new AccessToken(key(), secret(), { identity: opts.identity, name: opts.name, ttl: "4h" });
+  at.addGrant({ room: opts.room, roomJoin: true, canPublish: opts.publish, canSubscribe: true, canPublishData: true });
+  return at.toJwt();
+}
+
+/** Records the whole room to an MP4 in the replays bucket. Webhook marks it ready when done. */
+export async function startRecording(room: string, streamId: string) {
+  const egress = new EgressClient(httpUrl(), key(), secret());
+  const file = new EncodedFileOutput({
+    fileType: EncodedFileType.MP4,
+    filepath: `${streamId}.mp4`,
+    output: {
+      case: "s3",
+      value: new S3Upload({
+        bucket: process.env.RECORDINGS_S3_BUCKET ?? "replays",
+        endpoint: process.env.RECORDINGS_S3_ENDPOINT ?? "",
+        region: process.env.RECORDINGS_S3_REGION ?? "",
+        accessKey: process.env.RECORDINGS_S3_ACCESS_KEY ?? "",
+        secret: process.env.RECORDINGS_S3_SECRET ?? "",
+        forcePathStyle: true,
+      }),
+    },
+  });
+  const info = await egress.startRoomCompositeEgress(room, { file }, { layout: "single-speaker" });
+  return info.egressId;
+}
+
+export async function endRoom(room: string) {
+  const svc = new RoomServiceClient(httpUrl(), key(), secret());
+  await svc.deleteRoom(room).catch(() => {});
+}

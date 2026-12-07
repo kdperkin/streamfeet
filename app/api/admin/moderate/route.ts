@@ -1,0 +1,18 @@
+import { NextResponse } from "next/server";
+import { getMe } from "@/lib/auth";
+import { isDemo } from "@/lib/config";
+import { supabaseAdmin } from "@/lib/supabase/server";
+
+/** POST { kind: "photo"|"report"|"payout"|"ban", id, action, ref? } — admin only */
+export async function POST(req: Request) {
+  const b = await req.json().catch(() => ({}));
+  if (isDemo) return NextResponse.json({ ok: true, demo: true });
+  const me = await getMe();
+  if (me?.role !== "admin") return NextResponse.json({ error: "Admins only" }, { status: 403 });
+  const db = supabaseAdmin();
+  if (b.kind === "photo") await db.from("photos").update({ status: b.action === "approve" ? "approved" : "rejected" }).eq("id", b.id);
+  if (b.kind === "report") await db.from("reports").update({ status: b.action === "action" ? "actioned" : "dismissed" }).eq("id", b.id);
+  if (b.kind === "payout") await db.rpc("settle_payout", { p_id: b.id, p_paid: b.action === "paid", p_ref: b.ref ?? null });
+  if (b.kind === "ban") await db.from("profiles").update({ is_banned: true }).eq("id", b.id);
+  return NextResponse.json({ ok: true });
+}

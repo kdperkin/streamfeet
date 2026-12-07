@@ -1,0 +1,57 @@
+import { NextResponse } from "next/server";
+import { getMe } from "@/lib/auth";
+import { isDemo, liveEnabled } from "@/lib/config";
+import { makeToken, startRecording } from "@/lib/livekit";
+import { moderateText } from "@/lib/moderation";
+import { supabaseAdmin } from "@/lib/supabase/server";
+
+/**
+ * POST { action: "start", title, access: "free"|"paid", priceCents } -> model goes live (creates stream + starts recording)
+ * POST { action: "watch", streamId }     -> viewer token
+ */
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => ({}));
+  if (isDemo || !liveEnabled) {
+    return NextResponse.json({ demo: true, streamId: body.streamId ?? "demo-live" });
+  }
+  const me = await getMe();
+  if (!me) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  const db = supabaseAdmin();
+
+  if (body.action === "start") {
+    if (!me.canPublish) return NextResponse.json({ error: "Finish ID verification and consent before going live" }, { status: 403 });
+    const title = String(body.title ?? "").slice(0, 80);
+    if (!moderateText(title).allowed) return NextResponse.json({ error: "Title not allowed" }, { status: 400 });
+    const access = body.access === "paid" ? "paid" : "free";
+    const priceCents = access === "paid" ? Math.round(Number(body.priceCents)) : null;
+    if (access === "paid" && !(priceCents! >= 100 && priceCents! <= 10000))
+      return NextResponse.json({ error: "Set a price between $1 and $100" }, { status: 400 });
+    // One live at a time per model
+    await db.from("streams").update({ status: "processing", ended_at: new Date().toISOString() })
+      .eq("model_id", me.id).eq("status", "live");
+    const room = `live_${me.id.slice(0, 8)}_${Date.now()}`;
+    const { data: stream, error } = await db.from("streams")
+      .insert({ model_id: me.id, room_name: room, title, access, price_cents: priceCents }).select().single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const token = await makeToken({ identity: me.id, name: me.handle, room, publish: true });
+    // Recording starts once the room exists; LiveKit creates it on first join, so start shortly after.
+    setTimeout(() => startRecording(room, stream.id)
+      .then((egressId) => db.from("streams").update({ egress_id: egressId }).eq("id", stream.id))
+      .catch((e) => console.error("egress start failed", e)), 3000);
+    return NextResponse.json({ token, url: process.env.NEXT_PUBLIC_LIVEKIT_URL, streamId: stream.id });
+  }
+
+  if (body.action === "watch") {
+    const { data: s } = await db.from("streams").select("room_name, model_id, status").eq("id", body.streamId).single();
+    if (!s || s.status !== "live") return NextResponse.json({ error: "Stream is not live" }, { status: 404 });
+    const { data: blocked } = await db.from("blocks").select("blocker_id")
+      .eq("blocker_id", s.model_id).eq("blocked_id", me.id).maybeSingle();
+    if (blocked) return NextResponse.json({ error: "Unavailable" }, { status: 403 });
+    // Paid live: viewer needs a ticket (bought from wallet or by card)
+    const { data: allowed } = await db.rpc("has_stream_access", { p_stream: body.streamId, p_user: me.id });
+    if (!allowed) return NextResponse.json({ needsTicket: true, error: "This is a paid live" }, { status: 402 });
+    const token = await makeToken({ identity: me.id, name: me.handle, room: s.room_name, publish: false });
+    return NextResponse.json({ token, url: process.env.NEXT_PUBLIC_LIVEKIT_URL });
+  }
+  return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+}

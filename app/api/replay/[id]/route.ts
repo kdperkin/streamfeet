@@ -1,0 +1,21 @@
+import { NextResponse } from "next/server";
+import { isDemo } from "@/lib/config";
+import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
+
+/** Redirects to a 1-hour signed URL for a replay that is still inside its 7-day window. */
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  if (isDemo) return NextResponse.json({ error: "No video in demo mode" }, { status: 404 });
+  const db = supabaseAdmin();
+  const { data: s } = await db.from("streams").select("status, replay_path, expires_at, access").eq("id", id).single();
+  if (s?.access === "paid") {
+    const { data: { user } } = await (await supabaseServer()).auth.getUser();
+    const { data: ok } = user ? await db.rpc("has_stream_access", { p_stream: id, p_user: user.id }) : { data: false };
+    if (!ok) return NextResponse.json({ error: "Paid live: buy a ticket to watch the replay" }, { status: 402 });
+  }
+  if (!s || s.status !== "ready" || !s.replay_path || Date.parse(s.expires_at) < Date.now())
+    return NextResponse.json({ error: "Replay expired" }, { status: 410 });
+  const { data } = await db.storage.from(process.env.RECORDINGS_S3_BUCKET ?? "replays").createSignedUrl(s.replay_path, 3600);
+  if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.redirect(data.signedUrl);
+}

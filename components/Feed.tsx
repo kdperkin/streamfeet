@@ -1,0 +1,108 @@
+"use client";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import type { FeedItem } from "@/lib/types";
+import { money } from "@/lib/types";
+import { artBg, Avatar } from "./Art";
+import ReportSheet from "./ReportSheet";
+import Logo from "./Logo";
+
+const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n));
+
+export default function Feed({ items }: { items: FeedItem[] }) {
+  const [tab, setTab] = useState<"all" | "live">("all");
+  const shown = tab === "live" ? items.filter((i) => i.kind === "live") : items;
+  return (
+    <div className="feed">
+      <div className="brand-bar"><Logo small /></div>
+      <div className="top-tabs" style={{ position: "fixed", maxWidth: 480, margin: "0 auto" }}>
+        <button className={tab === "live" ? "on" : ""} onClick={() => setTab("live")}>Live</button>
+        <button className={tab === "all" ? "on" : ""} onClick={() => setTab("all")}>Discover</button>
+      </div>
+      {shown.map((it) => it.kind === "photo"
+        ? <PhotoSlide key={it.photo.id} item={it} />
+        : <LiveSlide key={it.stream.id} item={it} />)}
+      {shown.length === 0 && <div className="slide" style={{ display: "grid", placeItems: "center" }}><p className="muted">Nobody is live right now.</p></div>}
+    </div>
+  );
+}
+
+function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
+  const { photo, model } = item;
+  const [liked, setLiked] = useState(false);
+  const [likes, setLikes] = useState(photo.likes);
+  const [unlocked, setUnlocked] = useState(false);
+  const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
+  const [report, setReport] = useState(false);
+  const lastTap = useRef(0);
+
+  const like = (on: boolean) => {
+    if (on === liked) return;
+    setLiked(on); setLikes((n) => n + (on ? 1 : -1));
+    fetch("/api/like", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: "photo", id: photo.id, liked: on }) });
+  };
+  const onTap = (e: React.MouseEvent) => {
+    const now = Date.now();
+    if (now - lastTap.current < 300) {
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const id = now;
+      setBursts((b) => [...b, { id, x: e.clientX - r.left, y: e.clientY - r.top }]);
+      setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), 800);
+      like(true);
+    }
+    lastTap.current = now;
+  };
+  const buy = async () => {
+    const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ photoId: photo.id }) });
+    const j = await r.json();
+    if (j.url) location.href = j.url; else if (j.unlocked) setUnlocked(true); else alert(j.error);
+  };
+
+  return (
+    <section className="slide" onClick={onTap}>
+      <div className={`art${unlocked ? "" : " locked"}`} style={{ background: artBg(photo.hue) }}>
+        {photo.previewUrl ? <img src={photo.previewUrl} alt="" /> : <span>🦶</span>}
+      </div>
+      <div className="shade" />
+      {bursts.map((b) => <span key={b.id} className="burst" style={{ left: b.x, top: b.y }}>♥</span>)}
+      <div className="rail" onClick={(e) => e.stopPropagation()}>
+        <Link href={`/u/${model.handle}`}><Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} /></Link>
+        <button onClick={() => like(!liked)}><span className={`big${liked ? " liked" : ""}`}>♥</span>{k(likes)}</button>
+        <button onClick={() => navigator.share?.({ url: `${location.origin}/u/${model.handle}` })}><span className="big">↗</span>Share</button>
+        <button onClick={() => setReport(true)}><span className="big">⋯</span></button>
+      </div>
+      <div className="meta" onClick={(e) => e.stopPropagation()}>
+        <Link href={`/u/${model.handle}`} className="handle">@{model.handle} {model.verified && <span className="badge-ok">✓ 18+ ID</span>}{model.mockup && <span className="badge-mock">Mockup</span>}</Link>
+        <div className="cap">{photo.caption}</div>
+        {unlocked
+          ? <span className="cta ghost">Unlocked ✓</span>
+          : <button className="cta" onClick={buy}>🔓 Unlock {money(photo.priceCents)}</button>}
+      </div>
+      {report && <ReportSheet targetType="photo" targetId={photo.id} userId={model.id} onClose={() => setReport(false)} />}
+    </section>
+  );
+}
+
+function LiveSlide({ item }: { item: Extract<FeedItem, { kind: "live" }> }) {
+  const { stream, model } = item;
+  return (
+    <section className="slide">
+      <Link href={`/live/${stream.id}`} className="art" style={{ background: artBg(stream.hue) }}>
+        <span style={{ animation: "fadein 1s infinite alternate" }}>💅</span>
+      </Link>
+      <div className="shade" />
+      <div className="live-top"><span className="live-pill">● LIVE</span><span className="pill">👁 {k(stream.viewers)}</span>{stream.access === "paid" && <span className="pill">🔒 {money(stream.priceCents ?? 0)}</span>}</div>
+      <div className="rail">
+        <Link href={`/u/${model.handle}`}><Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} live /></Link>
+        <span style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: 12, fontWeight: 600 }}>
+          <span className="big" style={{ fontSize: 32 }}>♥</span>{k(stream.likes)}</span>
+      </div>
+      <div className="meta">
+        <div className="handle">@{model.handle} {model.verified && <span className="badge-ok">✓ 18+ ID</span>}{model.mockup && <span className="badge-mock">Mockup</span>}</div>
+        <div className="cap">{stream.title}</div>
+        <Link href={`/live/${stream.id}`} className="cta">{stream.access === "paid" ? `🔒 Join for ${money(stream.priceCents ?? 0)}` : "▶ Join live"}</Link>
+      </div>
+    </section>
+  );
+}
