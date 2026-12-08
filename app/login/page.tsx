@@ -45,7 +45,7 @@ export default function Login() {
 
   return (
     <div className="page" style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 12 }}>
-      <Logo />
+      <div style={{ display: "flex", justifyContent: "center" }}><Logo /></div>
       {mode !== "reset" && (
         <div className="tabs" style={{ margin: 0 }}>
           <button className={mode === "signup" ? "on" : ""} onClick={() => setMode("signup")}>Create account</button>
