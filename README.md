@@ -124,7 +124,7 @@ Later, once volume justifies it, payouts can be automated with Paxum's mass-paym
 3. Viewers join with a watch-only token. Likes and gifts travel over LiveKit's data channel so everyone sees them instantly; they're also saved to the database.
 4. Model taps **END** (or closes the app; the LiveKit webhook catches that). The stream gets `expires_at = ended + 7 days`.
 5. When the recording finishes uploading, the webhook marks it `ready` and it appears on the profile.
-6. Expiry is enforced three ways: profile queries hide anything past `expires_at`, a database job marks them `expired` every 15 minutes, and `/api/cron/expire-replays` (hourly) deletes the video files.
+6. Expiry is enforced three ways: profile queries hide anything past `expires_at`, a database job marks them `expired` every 15 minutes, and `/api/cron/expire-replays` (daily) deletes the video files.
 
 ## Going real: services to set up
 
@@ -136,7 +136,7 @@ Copy `.env.example` to `.env.local` and fill in. All of these have free tiers to
 | **LiveKit Cloud** | Phone live streaming + recording | Create a project → copy URL/key/secret → Settings → Webhooks → `https://YOUR-SITE/api/livekit/webhook`. Fill the `RECORDINGS_S3_*` values (Supabase Storage → S3 connection works). |
 | **CCBill** | Photo sales + gift coin top-ups (adult-friendly processor) | Apply for a merchant account → create a FlexForm → fill `CCBILL_*` → Webhooks URL `https://YOUR-SITE/api/ccbill/webhook`. |
 | **Veriff** (optional, later) | Automated ID check if manual review gets too slow | Code is ready in `app/api/verify-id`; fill `VERIFF_*` and point the creator flow to it. |
-| **Vercel** | Hosting + hourly replay cleanup (`vercel.json`) | Import the folder, paste env vars, deploy. Set `CRON_SECRET`. |
+| **Vercel** | Hosting + daily replay cleanup (`vercel.json`) | Import the folder, paste env vars, deploy. Set `CRON_SECRET`. |
 
 Make yourself an admin: in Supabase SQL editor, `update profiles set role = 'admin' where handle = 'yourhandle';`
 
