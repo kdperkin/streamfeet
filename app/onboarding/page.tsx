@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { CONSENT_INTRO, CONSENT_KEYS, CONSENT_SECTIONS, CONSENT_TITLE, CONSENT_VERSION } from "@/lib/consent";
 
 /**
@@ -20,6 +21,18 @@ export default function Onboarding() {
   const [msg, setMsg] = useState("");
   const [saved, setSaved] = useState(false);
   const toggle = (k: string) => setC({ ...c, [k]: !c[k] });
+  // Prefill from the account made at sign-up, so models only need to sign the agreement here.
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
+    const sb = supabaseBrowser();
+    sb.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data: p } = await sb.from("profiles").select("role, handle, birthdate, bio").eq("id", user.id).maybeSingle();
+      if (!p) return;
+      if (p.role === "buyer" || p.role === "model") setRole(p.role);
+      setHandle(p.handle ?? ""); setDob(p.birthdate ?? ""); setBio(p.bio ?? "");
+    });
+  }, []);
   const post = (url: string, body?: unknown) =>
     fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }).then((r) => r.json());
 
