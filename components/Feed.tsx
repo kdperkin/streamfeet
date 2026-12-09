@@ -92,7 +92,7 @@ function LiveSlide({ item }: { item: Extract<FeedItem, { kind: "live" }> }) {
         <span style={{ animation: "fadein 1s infinite alternate" }}>💅</span>
       </Link>
       <div className="shade" />
-      <div className="live-top"><span className="live-pill">● LIVE</span><span className="pill">👁 {k(stream.viewers)}</span>{stream.access === "paid" && <span className="pill">🔒 {money(stream.priceCents ?? 0)}</span>}</div>
+      <div className="live-top"><span className="live-pill">● LIVE</span>{stream.viewers !== undefined && <span className="pill">👁 {k(stream.viewers)}</span>}{stream.access === "paid" && <span className="pill">🔒 {money(stream.priceCents ?? 0)}</span>}</div>
       <div className="rail">
         <Link href={`/u/${model.handle}`}><Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} live /></Link>
         <span style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: 12, fontWeight: 600 }}>

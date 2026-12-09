@@ -15,7 +15,7 @@ export default async function LiveNow() {
         {live.map((i) => i.kind === "live" && (
           <Link key={i.stream.id} href={`/live/${i.stream.id}`} className="tile" style={{ background: artBg(i.stream.hue), borderRadius: 14 }}>
             <span>💅</span>
-            <span className="exp" style={{ background: "var(--live)" }}>● LIVE · 👁 {i.stream.viewers}</span>
+            <span className="exp" style={{ background: "var(--live)" }}>● LIVE{i.stream.viewers !== undefined ? ` · 👁 ${i.stream.viewers}` : ""}</span>
             <div className="lock" style={{ alignItems: "center" }}>
               <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
                 <Avatar name={i.model.displayName} hue={i.model.avatarHue} url={i.model.avatarUrl} size={24} />@{i.model.handle}</span>
