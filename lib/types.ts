@@ -28,7 +28,7 @@ export type Stream = {
   endedAt?: string;
   expiresAt?: string;
   likes: number;
-  viewers: number;
+  viewers?: number; // live viewer count; undefined when we have no real number
   access: "free" | "paid";
   priceCents?: number;
   hue: number;

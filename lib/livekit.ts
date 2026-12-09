@@ -36,3 +36,14 @@ export async function endRoom(room: string) {
   const svc = new RoomServiceClient(httpUrl(), key(), secret());
   await svc.deleteRoom(room).catch(() => {});
 }
+
+/** Real viewer counts per room from LiveKit (participants minus the host). Empty if LiveKit isn't set up. */
+export async function viewerCounts(rooms: string[]): Promise<Record<string, number>> {
+  if (!rooms.length || !httpUrl() || !process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET) return {};
+  try {
+    const list = await new RoomServiceClient(httpUrl(), key(), secret()).listRooms(rooms);
+    return Object.fromEntries(list.map((r) => [r.name, Math.max(r.numParticipants - 1, 0)]));
+  } catch {
+    return {};
+  }
+}
