@@ -188,3 +188,81 @@ h1.grad, .grad { background: var(--grad); -webkit-background-clip: text; backgro
 .ai-tag { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.75); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
 .ai-thumb { display: inline-block; width: 40px; height: 40px; border-radius: 10px; flex: none; }
 .ai-banner { display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
+
+/* ===================================================================
+   Miami neon layer (2026-12-10). Sits on top of the brand colors above:
+   keeps pink/purple, adds a Miami cyan accent and soft glows.
+   Kept subtle on purpose; remove this block to go back to plain.
+   =================================================================== */
+:root {
+  --cyan: #22e5ff;                                         /* Miami neon cyan, 13.9:1 on #000 */
+  --miami: linear-gradient(90deg, #ff2eae, #9d31f7 55%, #22e5ff); /* pink -> purple -> cyan */
+  --glow-pink: 0 0 6px rgba(255,46,174,.55), 0 0 18px rgba(255,46,174,.25);
+  --glow-cyan: 0 0 6px rgba(34,229,255,.5), 0 0 16px rgba(34,229,255,.2);
+}
+
+/* Background: faint sunset haze at the top, ocean glow at the bottom */
+.page {
+  background:
+    radial-gradient(120% 40% at 50% -8%, rgba(255,46,174,.13), transparent 60%),
+    radial-gradient(110% 35% at 50% 108%, rgba(34,229,255,.09), transparent 60%),
+    var(--bg);
+}
+.chat { background: radial-gradient(120% 40% at 50% -8%, rgba(255,46,174,.09), transparent 60%), var(--bg); }
+
+/* Bottom menu: dark glass bar with a neon line on top */
+.nav {
+  background: rgba(8,6,14,.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-top: 0; box-shadow: 0 -6px 24px rgba(157,49,247,.12);
+}
+.nav::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--miami);
+  box-shadow: 0 0 8px rgba(255,46,174,.6), 0 0 14px rgba(34,229,255,.35); opacity: .9;
+}
+.nav a { position: relative; padding: 8px 10px; }
+.nav .ico { filter: saturate(.6); }
+.nav a.on .ico {
+  filter: saturate(1.15) drop-shadow(0 0 6px rgba(255,46,174,.75)) drop-shadow(0 0 12px rgba(34,229,255,.35));
+}
+.nav a.on::after {
+  content: ""; position: absolute; bottom: 0; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 3px;
+  background: var(--miami); box-shadow: var(--glow-pink);
+}
+.golive-btn {
+  background: var(--btn); box-shadow: 0 0 0 1px rgba(255,255,255,.12) inset, 0 0 12px rgba(255,46,174,.55), 0 0 22px rgba(34,229,255,.22);
+}
+.nav a:active .ico, .golive-btn:active { transform: scale(.92); }
+
+/* Neon underlines on tabs */
+.top-tabs .on, .tabs button.on { border-bottom-color: transparent; border-image: var(--miami) 1; text-shadow: 0 0 10px rgba(255,46,174,.45); }
+
+/* Headings: pink -> purple -> cyan, the Miami sunset */
+.page h1, h1.grad, .grad { background-image: var(--miami); }
+
+/* Buttons and pills get a soft glow */
+.cta:not(.ghost):not(:disabled) { box-shadow: var(--glow-pink); }
+.banner { box-shadow: var(--glow-pink); }
+.price-row button.on { box-shadow: var(--glow-pink); }
+.seg button.on { box-shadow: var(--glow-cyan); }
+.live-pill { box-shadow: 0 0 10px rgba(224,16,63,.6); }
+
+/* Cards: faint neon edge */
+.card { border-color: rgba(157,49,247,.28); box-shadow: 0 0 0 1px rgba(255,46,174,.04), 0 6px 24px rgba(157,49,247,.08); }
+
+/* Inputs light up cyan on focus */
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); box-shadow: var(--glow-cyan); }
+.chat-input input:focus { box-shadow: 0 0 0 1px var(--cyan); }
+
+/* Small accents */
+.dot { box-shadow: var(--glow-pink); }
+.send { text-shadow: 0 0 8px rgba(255,46,174,.5); }
+.bubble.mine { box-shadow: 0 0 12px rgba(255,46,174,.25); }
+.avatar.live { box-shadow: 0 0 0 3px rgba(224,16,63,.4), 0 0 14px rgba(255,46,174,.5); }
+.gate { background: radial-gradient(circle at 50% 18%, #3a0830, transparent 60%), radial-gradient(circle at 50% 100%, rgba(34,229,255,.14), transparent 55%), #000; }
+
+@media (prefers-reduced-motion: reduce) { .nav .ico { transition: none; } }
+@media print {
+  .page, .chat { background: #fff; }
+  .card { box-shadow: none; }
+  .page h1 { background: none; }
+}
