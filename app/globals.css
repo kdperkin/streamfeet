@@ -28,7 +28,8 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--p
   justify-content: space-around; background: #000; border-top: 1px solid #1c1c24; z-index: 30; }
 .nav a { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--muted); gap: 2px; }
 .nav a.on { color: var(--text); }
-.nav .ico { font-size: 22px; line-height: 1; }
+.nav .ico { font-size: 26px; line-height: 1; opacity: .55; transition: opacity .15s, transform .15s; }
+.nav a.on .ico { opacity: 1; transform: scale(1.1); }
 .golive-btn { width: 52px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 22px; font-weight: 700;
   background: var(--btn); color: #fff; }
 
