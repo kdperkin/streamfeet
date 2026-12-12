@@ -65,8 +65,14 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
         if (e?.t === "gift") toast(`${e.from} sent ${e.emoji}`);
       });
       if (cancelled) return;
-      await room.connect(j.url, j.token);
+      try {
+        await room.connect(j.url, j.token);
+      } catch { setErr("Couldn't connect. Check your signal and try again."); return; }
       setViewers(room.numParticipants - 1);
+      // The creator may already be publishing when we join
+      room.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => {
+        if (pub.track?.kind === Track.Kind.Video && videoRef.current) pub.track.attach(videoRef.current);
+      }));
     })();
     // Persist taps in batches so we don't hit the API on every tap
     const flush = setInterval(() => {

@@ -133,7 +133,7 @@ Copy `.env.example` to `.env.local` and fill in. All of these have free tiers to
 | Service | What it does here | Setup |
 |---|---|---|
 | **Supabase** | Sign-in (email link), database, photo + replay storage | Create a project → run `supabase/migrations/0001_init.sql` in the SQL editor → copy URL, anon key, service role key. Enable `pg_cron` under Database → Extensions first. |
-| **LiveKit Cloud** | Phone live streaming + recording | Create a project → copy URL/key/secret → Settings → Webhooks → `https://YOUR-SITE/api/livekit/webhook`. Fill the `RECORDINGS_S3_*` values (Supabase Storage → S3 connection works). |
+| **LiveKit Cloud** | Phone live streaming + recording | Create a project → set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in Vercel (server env, not `NEXT_PUBLIC_`) → Settings → Webhooks → `https://YOUR-SITE/api/livekit/webhook`. Optional: fill the `RECORDINGS_S3_*` values for 7-day replays (Supabase Storage → S3 connection works). |
 | **CCBill** | Photo sales + gift coin top-ups (adult-friendly processor) | Apply for a merchant account → create a FlexForm → fill `CCBILL_*` → Webhooks URL `https://YOUR-SITE/api/ccbill/webhook`. |
 | **Veriff** (optional, later) | Automated ID check if manual review gets too slow | Code is ready in `app/api/verify-id`; fill `VERIFF_*` and point the creator flow to it. |
 | **Vercel** | Hosting + daily replay cleanup (`vercel.json`) | Import the folder, paste env vars, deploy. Set `CRON_SECRET`. |

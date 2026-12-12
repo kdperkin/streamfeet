@@ -1,6 +1,8 @@
+import { config } from "@/lib/config";
 import { AccessToken, EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient, S3Upload } from "livekit-server-sdk";
 
-const httpUrl = () => (process.env.NEXT_PUBLIC_LIVEKIT_URL ?? "").replace(/^wss:/, "https:").replace(/^ws:/, "http:");
+export const wsUrl = () => config.livekitUrl;
+const httpUrl = () => config.livekitUrl.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
 const key = () => process.env.LIVEKIT_API_KEY!;
 const secret = () => process.env.LIVEKIT_API_SECRET!;
 
@@ -30,6 +32,12 @@ export async function startRecording(room: string, streamId: string) {
   });
   const info = await egress.startRoomCompositeEgress(room, { file }, { layout: "single-speaker" });
   return info.egressId;
+}
+
+/** Create the room up front so recording can start right away (no timers in serverless). */
+export async function createRoom(room: string) {
+  const svc = new RoomServiceClient(httpUrl(), key(), secret());
+  await svc.createRoom({ name: room, emptyTimeout: 120, departureTimeout: 60 });
 }
 
 export async function endRoom(room: string) {
