@@ -1,5 +1,6 @@
 "use client";
 import Logo from "@/components/Logo";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const KEY = "sd_age_ok_v1";
@@ -17,12 +18,14 @@ function age(dob: string) {
  * NOTE: some US states / countries require stronger age assurance for viewers. Check before launch.
  */
 export default function AgeGate() {
+  const path = usePathname();
   const [ok, setOk] = useState(true);
   const [dob, setDob] = useState("");
   const [agree, setAgree] = useState(false);
   const [err, setErr] = useState("");
   useEffect(() => setOk(localStorage.getItem(KEY) === "1"), []);
-  if (ok) return null;
+  // Policy pages stay readable without the gate (payment processors and reporters need them).
+  if (ok || path?.startsWith("/legal")) return null;
 
   const submit = () => {
     if (!dob) return setErr("Enter your date of birth");
@@ -42,7 +45,7 @@ export default function AgeGate() {
       <input type="date" value={dob} onChange={(e) => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} />
       <label className="check">
         <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span>I am 18 or older and agree to the Terms and Community Guidelines.</span>
+        <span>I am 18 or older and agree to the <a href="/legal" target="_blank" rel="noreferrer">Terms, Community Guidelines and policies</a>.</span>
       </label>
       {err && <div style={{ color: "var(--live)", fontSize: 14 }}>{err}</div>}
       <button className="cta full" onClick={submit}>Enter</button>
