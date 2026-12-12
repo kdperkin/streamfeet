@@ -37,6 +37,9 @@ export default function ReportSheet({ targetType, targetId, userId, onClose }:
               <button key={k} className="list-btn" onClick={() => report(k)}>{label}</button>
             ))}
             {userId && <button className="list-btn" style={{ color: "var(--live)" }} onClick={block}>Block this user</button>}
+            <p className="muted" style={{ textAlign: "center" }}>
+              Under-18 and non-consent reports hide content right away. <a href="/legal/report-illegal-content">More ways to report</a>
+            </p>
           </>
         )}
       </div>

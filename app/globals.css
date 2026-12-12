@@ -266,3 +266,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
   .card { box-shadow: none; }
   .page h1 { background: none; }
 }
+
+/* Policy pages (/legal) */
+.legal p, .legal li { line-height: 1.5; }
+.legal ul { padding-left: 20px; margin: 6px 0; }
+.legal li { margin-bottom: 6px; }
