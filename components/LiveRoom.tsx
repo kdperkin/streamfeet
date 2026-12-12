@@ -9,10 +9,12 @@ import { artBg, Avatar } from "./Art";
 import GiftSheet from "./GiftSheet";
 import ReportSheet from "./ReportSheet";
 import { useLiveFx } from "./useLiveFx";
+import { usePayMethods } from "@/lib/usePayMethods";
 
 /** Viewer screen: watch, tap anywhere to like, send gifts. */
 export default function LiveRoom({ stream, model, demo, hasAccess = true }: { stream: Stream; model: Model; demo: boolean; hasAccess?: boolean }) {
   const [unlocked, setUnlocked] = useState(hasAccess);
+  const pay = usePayMethods();
   const [payErr, setPayErr] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const roomRef = useRef<Room | null>(null);
@@ -83,7 +85,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
     return () => { cancelled = true; clearInterval(flush); roomRef.current?.disconnect(); };
   }, [demo, stream.id, model.id, heart, toast, unlocked]);
 
-  const buyTicket = async (method: "wallet" | "card") => {
+  const buyTicket = async (method: "wallet" | "card" | "paypal") => {
     setPayErr("");
     const j = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ streamId: stream.id, method }) }).then((r) => r.json());
@@ -110,6 +112,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
             </button>
             <p className="muted">Wallet balance {money(balance)}{balance < price ? " · not enough" : ""}</p>
             <button className="cta ghost full" onClick={() => buyTicket("card")}>Pay {money(price)} by card</button>
+            {pay.paypal && <button className="cta ghost full" style={{ marginTop: 8 }} onClick={() => buyTicket("paypal")}>Pay {money(price)} with PayPal</button>}
             {payErr && <p style={{ color: "var(--live)" }}>{payErr}</p>}
             <Link href="/" className="muted" style={{ display: "block", marginTop: 10 }}>Not now</Link>
           </div>

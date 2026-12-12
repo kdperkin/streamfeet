@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { money } from "@/lib/types";
+import { usePayMethods } from "@/lib/usePayMethods";
 
 type Txn = { kind: string; amount_cents: number; note: string; created_at: string };
 type Payout = { amount_cents: number; method: string; status: string; created_at: string; paid_at?: string };
@@ -17,12 +18,20 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month
 export default function Wallet() {
   const [w, setW] = useState<W | null>(null);
   const [msg, setMsg] = useState("");
+  const [via, setVia] = useState<"ccbill" | "paypal">("ccbill");
+  const pay = usePayMethods();
+  useEffect(() => { if (pay.paypal && !pay.card) setVia("paypal"); }, [pay.paypal, pay.card]);
   const load = () => fetch("/api/wallet").then((r) => r.json()).then(setW);
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    const p = new URLSearchParams(location.search).get("paypal");
+    if (p) setMsg({ success: "PayPal payment received. Your balance is updated.", pending: "PayPal is still processing your payment. Your balance updates when it clears.",
+      cancelled: "PayPal checkout cancelled.", failed: "PayPal payment didn't go through. You weren't charged." }[p] ?? "");
+  }, []);
 
   const topup = async (cents: number) => {
     const j = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ topupCents: cents }) }).then((r) => r.json());
+      body: JSON.stringify({ topupCents: cents, provider: via }) }).then((r) => r.json());
     if (j.url) location.href = j.url;
     else if (j.demo && w) { setW({ ...w, balanceCents: w.balanceCents + cents,
       txns: [{ kind: "topup", amount_cents: cents, note: "Wallet top-up (demo)", created_at: new Date().toISOString() }, ...w.txns] }); }
@@ -77,7 +86,13 @@ export default function Wallet() {
       <div className="card">
         <h2>{e ? "Spending balance" : "My balance"}</h2>
         <div style={{ fontSize: 36, fontWeight: 900, margin: "4px 0" }}>{money(w.balanceCents)}</div>
-        <p className="muted" style={{ marginTop: 0 }}>Use it to send gifts during lives. Paid securely through CCBill.</p>
+        <p className="muted" style={{ marginTop: 0 }}>Use it to send gifts during lives. Paid securely through {via === "paypal" ? "PayPal" : "CCBill"}.</p>
+        {pay.paypal && (
+          <div className="row" style={{ gap: 8, marginBottom: 10 }}>
+            <button className={`cta${via === "ccbill" ? "" : " ghost"}`} onClick={() => setVia("ccbill")}>💳 Card</button>
+            <button className={`cta${via === "paypal" ? "" : " ghost"}`} onClick={() => setVia("paypal")}>PayPal</button>
+          </div>
+        )}
         <div className="topups">
           {TOPUPS.map((c) => <button key={c} className="cta ghost" onClick={() => topup(c)}>+{money(c)}</button>)}
         </div>

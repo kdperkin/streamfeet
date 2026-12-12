@@ -94,7 +94,7 @@ Demo mode and the clickable demo show 10 **fictional mockup creators** (`lib/dem
 ## Free and paid lives
 
 - On the Go Live screen the creator picks **Free** or **Paid** and sets their own price ($3 / $5 / $10 / $20 presets or any amount $1–$100). The screen shows what they keep (80%).
-- Viewers of a paid live see a pay screen: **Join from wallet** (instant) or **Pay by card** (CCBill). The server won't hand out a video token without a ticket, so the paywall can't be skipped.
+- Viewers of a paid live see a pay screen: **Join from wallet** (instant), **Pay by card** (CCBill) or **Pay with PayPal** (when PayPal keys are set). The server won't hand out a video token without a ticket, so the paywall can't be skipped.
 - A ticket also unlocks that live's 7-day replay. Free lives and their replays stay free.
 - Ticket money follows the same path as gifts: 80% to the creator's earnings, 7-day hold, then withdrawable.
 
@@ -104,10 +104,10 @@ Run `supabase/migrations/0005_messages_paid_lives.sql`. Tested on Postgres 16 (f
 
 | Step | Who | What happens |
 |---|---|---|
-| Load wallet | Fan | Wallet tab → +$10 / $25 / $50 / $100 / $250 → CCBill checkout → webhook credits the balance (safe if CCBill retries). |
+| Load wallet | Fan | Wallet tab → pick Card or PayPal → +$10 / $25 / $50 / $100 / $250 → checkout → the balance is credited once (safe if CCBill or PayPal retries). |
 | Send gift in a live | Fan | Balance goes down, the gift shows on screen, the model earns 80%. |
 | Join paid live | Fan | Pays the creator's price from wallet or by card → ticket (also unlocks the replay); creator earns 80%. |
-| Unlock photo | Fan | Paid straight through CCBill (not from the wallet); the model earns 80%. |
+| Unlock photo | Fan | Paid straight through CCBill or PayPal (not from the wallet); the model earns 80%. |
 | Hold | System | Each earning is held 7 days so chargebacks can be taken back before money leaves. |
 | Withdraw | Model | Wallet tab → Withdraw (minimum $20, one request at a time) → goes to the admin queue. |
 | Send payout | You | `/admin` → Withdrawals to send → pay it in Paxum / bank / USDC → tap **Mark paid** (or **Return to balance**). |
@@ -135,14 +135,28 @@ Copy `.env.example` to `.env.local` and fill in. All of these have free tiers to
 | **Supabase** | Sign-in (email link), database, photo + replay storage | Create a project → run `supabase/migrations/0001_init.sql` in the SQL editor → copy URL, anon key, service role key. Enable `pg_cron` under Database → Extensions first. |
 | **LiveKit Cloud** | Phone live streaming + recording | Create a project → set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in Vercel (server env, not `NEXT_PUBLIC_`) → Settings → Webhooks → `https://YOUR-SITE/api/livekit/webhook`. Optional: fill the `RECORDINGS_S3_*` values for 7-day replays (Supabase Storage → S3 connection works). |
 | **CCBill** | Photo sales + gift coin top-ups (adult-friendly processor) | Apply for a merchant account → create a FlexForm → fill `CCBILL_*` → Webhooks URL `https://YOUR-SITE/api/ccbill/webhook`. |
+| **PayPal** | Second processor: wallet top-ups, photo unlocks, paid lives | See "PayPal setup" below. Buttons stay hidden until `PAYPAL_CLIENT_ID` + `PAYPAL_CLIENT_SECRET` are set. |
 | **Veriff** (optional, later) | Automated ID check if manual review gets too slow | Code is ready in `app/api/verify-id`; fill `VERIFF_*` and point the creator flow to it. |
 | **Vercel** | Hosting + daily replay cleanup (`vercel.json`) | Import the folder, paste env vars, deploy. Set `CRON_SECRET`. |
 
 Make yourself an admin: in Supabase SQL editor, `update profiles set role = 'admin' where handle = 'yourhandle';`
 
+## PayPal setup
+
+PayPal runs next to CCBill and writes to the same ledger (refs are stored as `paypal:<capture id>`). Fans are sent to PayPal, and when they approve, the server captures the payment, checks the amount PayPal reports, then credits the wallet / unlocks the photo / grants the ticket. Refunds and reversals take it back, like CCBill chargebacks.
+
+1. Run `supabase/migrations/0009_paypal.sql` (lets tickets record `paypal`, adds the processor to `grant_ticket`).
+2. developer.paypal.com → Apps & Credentials → **Sandbox** → your app → copy Client ID + Secret.
+3. Same app → Webhooks → add `https://YOUR-SITE/api/paypal/webhook` with events `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.REFUNDED`, `PAYMENT.CAPTURE.REVERSED` → copy the webhook ID.
+4. Vercel → Settings → Environment Variables (server only, never `NEXT_PUBLIC_`): `PAYPAL_MODE=sandbox`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`. Redeploy.
+5. Test with a sandbox personal account (Sandbox → Accounts). When it works, repeat 2–4 on the **Live** tab and set `PAYPAL_MODE=live`.
+
+Code: `lib/paypal.ts` (PayPal API), `lib/fulfill.ts` (shared with CCBill), `app/api/paypal/return`, `app/api/paypal/webhook`.
+
 ## ⚠️ Before launch (important)
 
 - **Payments.** Payments use CCBill, which accepts adult-adjacent merchants (Stripe restricts them). CCBill approval takes an application and review, and its high-risk fees are higher than standard card processing, so check their quote. Segpay is a drop-in alternative: all payment code is in `lib/payments.ts`, `app/api/checkout`, `app/api/ccbill/webhook`.
+- **PayPal policy.** PayPal's Acceptable Use Policy lists "Mature Audience Content" (adult content delivered digitally, including web-cam) and marketplaces as needing PayPal's pre-approval, and its help pages ban sexually oriented digital content without it. Keep PayPal's written approval on file and make sure it names this app, digital photo sales, paid lives and the stored wallet. Without it PayPal can freeze the account and hold funds.
 - **Paying models.** CCBill pays the platform. Each sale/gift writes the model's 80% share to the `earnings` table; models save payout details (Paxum, ACH, wire, USDC) in onboarding. Start with a weekly manual payout from that table, then automate (e.g. Paxum mass pay API). Collect W-9/W-8BEN tax forms from models before paying.
 - **Age verification for viewers.** The 18+ gate is a self-declared date of birth. Several US states and the UK require stronger age assurance for adult sites. Get a lawyer's read on where you'll operate.
 - **Record keeping.** If any content could be considered sexually explicit, US 18 U.S.C. §2257 record-keeping may apply. The schema stores the ID check record and every signed creator agreement (full text, signature, time, IP) for every model.
@@ -176,11 +190,11 @@ app/                    pages + API routes (Next.js App Router)
   upload/  login/
   api/livekit/          token, end, webhook
   api/cron/             replay cleanup
-  api/checkout, ccbill/ payments (CCBill)
+  api/checkout, ccbill/, paypal/, payments   payments (CCBill + PayPal)
   api/messages, tickets, me, profile, auth/signout, report, block, like, gifts, photos, onboarding, verify-id (Veriff), payout-details, replay, admin
 components/             UI pieces (Feed, LiveRoom, GoLive, GiftSheet, ReportSheet…)
-lib/                    consent.ts (agreement text + version), config, data access, demo data, LiveKit/CCBill/Supabase helpers, moderation hooks
-supabase/migrations/    0001 schema + security + 7-day replay expiry, 0002 wallet + withdrawals, 0003 avatars, 0004 manual ID review, 0005 messages + paid lives, 0006 creator agreements + uploaded consent PDFs, 0007 AI characters + IP agreements
+lib/                    consent.ts (agreement text + version), config, data access, demo data, LiveKit/CCBill/PayPal/Supabase helpers, fulfill.ts (grants purchases for every processor), moderation hooks
+supabase/migrations/    0001 schema + security + 7-day replay expiry, 0002 wallet + withdrawals, 0003 avatars, 0004 manual ID review, 0005 messages + paid lives, 0006 creator agreements + uploaded consent PDFs, 0007 AI characters + IP agreements, 0008 server-only functions, 0009 PayPal
 docs/screenshots/       what the demo looks like
 demo-site/              single-file clickable demo (published as the link above)
 ```

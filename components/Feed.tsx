@@ -6,6 +6,7 @@ import { money } from "@/lib/types";
 import { artBg, Avatar } from "./Art";
 import ReportSheet from "./ReportSheet";
 import Logo from "./Logo";
+import { usePayMethods } from "@/lib/usePayMethods";
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n));
 
@@ -34,6 +35,7 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
   const [unlocked, setUnlocked] = useState(false);
   const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
   const [report, setReport] = useState(false);
+  const pay = usePayMethods();
   const lastTap = useRef(0);
 
   const like = (on: boolean) => {
@@ -53,8 +55,8 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
     }
     lastTap.current = now;
   };
-  const buy = async () => {
-    const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ photoId: photo.id }) });
+  const buy = async (provider?: "paypal") => {
+    const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ photoId: photo.id, provider }) });
     const j = await r.json();
     if (j.url) location.href = j.url; else if (j.unlocked) setUnlocked(true); else alert(j.error);
   };
@@ -77,7 +79,10 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
         <div className="cap">{photo.caption}</div>
         {unlocked
           ? <span className="cta ghost">Unlocked ✓</span>
-          : <button className="cta" onClick={buy}>🔓 Unlock {money(photo.priceCents)}</button>}
+          : <>
+              <button className="cta" onClick={() => buy()}>🔓 Unlock {money(photo.priceCents)}</button>
+              {pay.paypal && <button className="cta ghost" onClick={() => buy("paypal")}>Pay with PayPal</button>}
+            </>}
       </div>
       {report && <ReportSheet targetType="photo" targetId={photo.id} userId={model.id} onClose={() => setReport(false)} />}
     </section>
