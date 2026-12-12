@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getMe } from "@/lib/auth";
-import { isDemo, liveEnabled } from "@/lib/config";
-import { makeToken, startRecording } from "@/lib/livekit";
+import { isDemo, liveEnabled, recordingEnabled } from "@/lib/config";
+import { createRoom, makeToken, startRecording, wsUrl } from "@/lib/livekit";
 import { moderateText } from "@/lib/moderation";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
@@ -33,12 +33,22 @@ export async function POST(req: Request) {
     const { data: stream, error } = await db.from("streams")
       .insert({ model_id: me.id, room_name: room, title, access, price_cents: priceCents }).select().single();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    const token = await makeToken({ identity: me.id, name: me.handle, room, publish: true });
-    // Recording starts once the room exists; LiveKit creates it on first join, so start shortly after.
-    setTimeout(() => startRecording(room, stream.id)
-      .then((egressId) => db.from("streams").update({ egress_id: egressId }).eq("id", stream.id))
-      .catch((e) => console.error("egress start failed", e)), 3000);
-    return NextResponse.json({ token, url: process.env.NEXT_PUBLIC_LIVEKIT_URL, streamId: stream.id });
+    let token: string;
+    try {
+      await createRoom(room);
+      token = await makeToken({ identity: me.id, name: me.handle, room, publish: true });
+    } catch (e) {
+      console.error("livekit start failed", e);
+      await db.from("streams").update({ status: "expired", ended_at: new Date().toISOString() }).eq("id", stream.id);
+      return NextResponse.json({ error: "Live service unavailable. Try again in a minute." }, { status: 502 });
+    }
+    // Start the 7-day replay recording after the response is sent (only when a bucket is set up).
+    if (recordingEnabled) {
+      after(() => startRecording(room, stream.id)
+        .then((egressId) => db.from("streams").update({ egress_id: egressId }).eq("id", stream.id))
+        .catch((e) => console.error("egress start failed", e)));
+    }
+    return NextResponse.json({ token, url: wsUrl(), streamId: stream.id });
   }
 
   if (body.action === "watch") {
@@ -51,7 +61,7 @@ export async function POST(req: Request) {
     const { data: allowed } = await db.rpc("has_stream_access", { p_stream: body.streamId, p_user: me.id });
     if (!allowed) return NextResponse.json({ needsTicket: true, error: "This is a paid live" }, { status: 402 });
     const token = await makeToken({ identity: me.id, name: me.handle, room: s.room_name, publish: false });
-    return NextResponse.json({ token, url: process.env.NEXT_PUBLIC_LIVEKIT_URL });
+    return NextResponse.json({ token, url: wsUrl() });
   }
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });
 }

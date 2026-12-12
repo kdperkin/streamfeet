@@ -14,7 +14,8 @@ export async function POST(req: Request) {
   if (!s || !me || s.model_id !== me.id) return NextResponse.json({ error: "Not your stream" }, { status: 403 });
   const ended = new Date();
   const expires = new Date(ended.getTime() + config.replayTtlDays * 86400_000);
-  await db.from("streams").update({ status: "processing", ended_at: ended.toISOString(), expires_at: expires.toISOString() }).eq("id", streamId);
+  // No recording running = no replay coming, so close it out now instead of waiting on a webhook.
+  await db.from("streams").update({ status: s.egress_id ? "processing" : "expired", ended_at: ended.toISOString(), expires_at: expires.toISOString() }).eq("id", streamId);
   await endRoom(s.room_name); // stops egress; webhook flips to "ready"
   return NextResponse.json({ ok: true, expiresAt: expires.toISOString() });
 }

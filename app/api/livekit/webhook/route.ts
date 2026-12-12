@@ -5,6 +5,8 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 
 /** Point LiveKit Cloud → Settings → Webhooks at /api/livekit/webhook */
 export async function POST(req: Request) {
+  if (!process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET)
+    return NextResponse.json({ error: "LiveKit not configured" }, { status: 503 });
   const receiver = new WebhookReceiver(process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!);
   const raw = await req.text();
   let event;
@@ -15,10 +17,12 @@ export async function POST(req: Request) {
   // Phone closed / connection dropped without tapping End
   if (event.event === "room_finished" && event.room) {
     const ended = new Date();
-    await db.from("streams").update({
-      status: "processing", ended_at: ended.toISOString(),
-      expires_at: new Date(ended.getTime() + config.replayTtlDays * 86400_000).toISOString(),
-    }).eq("room_name", event.room.name).eq("status", "live");
+    const patch = { ended_at: ended.toISOString(), expires_at: new Date(ended.getTime() + config.replayTtlDays * 86400_000).toISOString() };
+    // With a recording: wait for egress_ended. Without one: nothing to replay.
+    await db.from("streams").update({ ...patch, status: "processing" })
+      .eq("room_name", event.room.name).eq("status", "live").not("egress_id", "is", null);
+    await db.from("streams").update({ ...patch, status: "expired" })
+      .eq("room_name", event.room.name).eq("status", "live").is("egress_id", null);
   }
 
   // Recording uploaded → replay visible on profile until expires_at
