@@ -37,6 +37,10 @@ export default async function Admin() {
     <div className="page">
       <h1>CEO dashboard</h1>
       <div className="card">
+        <div className="row"><h2 style={{ margin: 0 }}>Sign-ups</h2><Link href="/admin/signups" className="cta ghost">View all</Link></div>
+        <p className="muted">Every account that has signed up, newest first, with CSV export.</p>
+      </div>
+      <div className="card">
         <div className="row"><h2 style={{ margin: 0 }}>Signed creator agreements</h2><Link href="/admin/consents" className="cta ghost">View all</Link></div>
         <p className="muted">Kept permanently for legal records. Latest signatures:</p>
         {consents.map((c) => (

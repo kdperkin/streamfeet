@@ -11,9 +11,8 @@ import { supabaseAdmin } from "@/lib/supabase/server";
  */
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  if (isDemo || !liveEnabled) {
-    return NextResponse.json({ demo: true, streamId: body.streamId ?? "demo-live" });
-  }
+  if (isDemo) return NextResponse.json({ demo: true, streamId: body.streamId ?? "demo-live" });
+  if (!liveEnabled) return NextResponse.json({ error: "Live streaming isn't switched on yet" }, { status: 503 });
   const me = await getMe();
   if (!me) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   const db = supabaseAdmin();
