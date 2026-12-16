@@ -17,6 +17,7 @@ export type Photo = {
   likes: number;
   hue: number;          // demo placeholder art
   previewUrl?: string;  // real blurred preview
+  sample?: boolean;     // mockup post shown on the live site: not for sale, no real likes
 };
 
 export type Stream = {

@@ -1,5 +1,5 @@
 // Data access. In demo mode returns sample data; otherwise reads Supabase.
-import { isDemo } from "./config";
+import { isDemo, showMockups } from "./config";
 import { demoModels, demoPhotos, demoStreams } from "./demo-data";
 import type { FeedItem, Model, Photo, Stream } from "./types";
 import { supabaseServer } from "./supabase/server";
@@ -19,6 +19,15 @@ function mapPhoto(p: any, previewBase: string): Photo {
   return { id: p.id, modelId: p.model_id, caption: p.caption, priceCents: p.price_cents, likes: p.likes_count,
     hue: hueFrom(p.id), previewUrl: p.preview_path ? `${previewBase}/${p.preview_path}` : undefined };
 }
+/** Mockup creators on the live site: labelled "Mockup", no ID badge, no fake counts, nothing for sale, no fake lives. */
+const liveMockupModel = (m: Model): Model => ({ ...m, verified: false, mockup: true });
+const liveMockupPhoto = (p: Photo): Photo => ({ ...p, likes: 0, sample: true });
+function mockupFeed(): FeedItem[] {
+  if (!showMockups) return [];
+  const byId = Object.fromEntries(demoModels.map((m) => [m.id, liveMockupModel(m)]));
+  return demoPhotos.map((p) => ({ kind: "photo" as const, photo: liveMockupPhoto(p), model: byId[p.modelId] }));
+}
+
 const previewBase = () => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/previews`;
 
 /** Live streams first, then newest photos — interleaved for the swipe feed. */
@@ -48,7 +57,8 @@ export async function getFeed(): Promise<FeedItem[]> {
     if (live.length) out.push(live.shift()!);
     if (ph.length) out.push(ph.shift()!);
   }
-  return out;
+  // Real creators always come first; mockups fill the feed after them.
+  return [...out, ...mockupFeed()];
 }
 
 export async function getProfile(handle: string): Promise<{ model: Model; photos: Photo[]; live?: Stream; replays: Stream[] } | null> {
@@ -66,7 +76,11 @@ export async function getProfile(handle: string): Promise<{ model: Model; photos
   }
   const sb = await supabaseServer();
   const { data: p } = await sb.from("profiles").select("*").eq("handle", handle).maybeSingle();
-  if (!p) return null;
+  if (!p) {
+    const mock = showMockups ? demoModels.find((m) => m.handle === handle) : undefined;
+    if (!mock) return null;
+    return { model: liveMockupModel(mock), photos: demoPhotos.filter((x) => x.modelId === mock.id).map(liveMockupPhoto), replays: [] };
+  }
   const [{ data: photos }, { data: streams }] = await Promise.all([
     sb.from("photos").select("*").eq("model_id", p.id).eq("status", "approved").order("created_at", { ascending: false }),
     sb.from("streams").select("*").eq("model_id", p.id).in("status", ["live", "ready"]).order("started_at", { ascending: false }),
