@@ -33,6 +33,18 @@ export default function Login() {
       }
       if (pw.length < 8) return setMsg("Password must be at least 8 characters");
       if (mode === "signup") {
+        // No email step: the server creates a confirmed account, then we log in (see /api/auth/signup).
+        const r = await fetch("/api/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: pw }) });
+        const j = await r.json().catch(() => ({}));
+        if (j.error === "exists") { setMode("login"); return setMsg("You already have an account. Log in instead."); }
+        if (j.error) return setMsg(j.error);
+        if (j.ok) {
+          const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+          if (error) return setMsg("Account created. Log in to continue.");
+          location.href = "/onboarding";
+          return;
+        }
+        // j.useEmail: the email step is switched back on
         const { data, error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: cb() } });
         if (error) return setMsg(/rate limit|security purposes/i.test(error.message)
           ? "Too many emails just now. Wait a minute and try again." : error.message);
