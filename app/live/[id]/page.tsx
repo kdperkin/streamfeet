@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import LiveRoom from "@/components/LiveRoom";
-import { isDemo, liveEnabled } from "@/lib/config";
+import { isDemo } from "@/lib/config";
 import { getStream } from "@/lib/data";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -17,5 +17,5 @@ export default async function WatchLive({ params }: { params: Promise<{ id: stri
     const { data: { user } } = await sb.auth.getUser();
     if (user) hasAccess = !!(await sb.rpc("has_stream_access", { p_stream: id, p_user: user.id })).data;
   }
-  return <LiveRoom stream={s.stream} model={s.model} demo={isDemo || !liveEnabled} hasAccess={hasAccess} />;
+  return <LiveRoom stream={s.stream} model={s.model} demo={isDemo} hasAccess={hasAccess} />;
 }
