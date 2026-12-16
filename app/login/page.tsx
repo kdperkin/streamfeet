@@ -1,6 +1,6 @@
 "use client";
 import Logo from "@/components/Logo";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 /** Sign up / log in with email + password (or a one-time email link). New accounts go to /onboarding. */
@@ -12,6 +12,13 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const demo = !process.env.NEXT_PUBLIC_SUPABASE_URL;
   const cb = () => `${location.origin}/auth/callback`;
+
+  // Messages after an email link (see /auth/callback and /auth/confirm)
+  useEffect(() => {
+    const n = new URLSearchParams(location.search).get("notice");
+    if (n === "confirmed") { setMode("login"); setMsg("Your email is confirmed. Log in with your email and password."); }
+    if (n === "link-expired") { setMode("login"); setMsg("That email link was already used or expired. Try logging in. If your email isn't confirmed yet, sign up again to get a new link."); }
+  }, []);
 
   const submit = async () => {
     setMsg("");
@@ -27,13 +34,19 @@ export default function Login() {
       if (pw.length < 8) return setMsg("Password must be at least 8 characters");
       if (mode === "signup") {
         const { data, error } = await sb.auth.signUp({ email, password: pw, options: { emailRedirectTo: cb() } });
-        if (error) return setMsg(error.message);
-        if (!data.session) return setMsg("Check your email to confirm your account, then come back and log in.");
+        if (error) return setMsg(/rate limit|security purposes/i.test(error.message)
+          ? "Too many emails just now. Wait a minute and try again." : error.message);
+        // Supabase returns a user with no identities when the email is already registered
+        if (data.user && data.user.identities?.length === 0) { setMode("login"); return setMsg("You already have an account. Log in instead."); }
+        if (!data.session) return setMsg("Check your email (and spam folder) for the confirmation link, then come back and log in.");
         location.href = "/onboarding";
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password: pw });
-        if (error) return setMsg("Wrong email or password");
-        location.href = "/";
+        if (error) return setMsg(/confirm/i.test(error.message)
+          ? "Confirm your email first. Check your inbox and spam folder for the link." : "Wrong email or password");
+        const { data: { user } } = await sb.auth.getUser();
+        const { data: p } = user ? await sb.from("profiles").select("id").eq("id", user.id).maybeSingle() : { data: null };
+        location.href = p ? "/" : "/onboarding";
       }
     } finally { setBusy(false); }
   };
