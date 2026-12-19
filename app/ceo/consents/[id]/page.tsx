@@ -1,3 +1,4 @@
+import AdminGate from "@/components/AdminGate";
 import Link from "next/link";
 import { CONSENT_LABELS } from "@/lib/consent";
 import { fmtDate, getConsent } from "@/lib/consent-records";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function ConsentRecordPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const r = await getConsent(id);
-  if (r === "forbidden") return <div className="page"><h1>Admins only</h1></div>;
+  if (r === "forbidden") return <AdminGate next="/ceo/consents" />;
   if (!r) return <div className="page"><h1>Record not found</h1></div>;
   return (
     <div className="page">

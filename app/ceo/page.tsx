@@ -2,6 +2,7 @@ import { getMe } from "@/lib/auth";
 import { isDemo } from "@/lib/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import AdminActions from "@/components/AdminActions";
+import AdminGate from "@/components/AdminGate";
 import IdReview from "@/components/IdReview";
 import Link from "next/link";
 import { fmtDate, listConsents } from "@/lib/consent-records";
@@ -27,7 +28,7 @@ export default async function Admin() {
     stats = { users: 128, models: 14, verified: 9, live: 1, sales30: 182000 };
   } else {
     const me = await getMe();
-    if (me?.role !== "admin") return <div className="page"><h1>Admins only</h1></div>;
+    if (me?.role !== "admin") return <AdminGate />;
     keyOk = await serverKeyWorks();
     const sb = await supabaseServer();
     reports = (await sb.from("reports").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(100)).data ?? [];
