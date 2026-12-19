@@ -1,3 +1,4 @@
+import { adminAccess } from "@/lib/admin-access";
 // AI Character Gallery: synthetic promotional characters owned by Manitech Corporation.
 // Kept apart from human creators on purpose: not profiles, not sellers, never "verified", and their
 // paperwork lives in ai_character_agreements, never in creator_consents. See migration 0007.
@@ -46,9 +47,8 @@ export async function getReleasedCharacters(use: AiUse = "gallery"): Promise<AiC
 /** Admin: everything, including held characters and agreements. null = not an admin. */
 export async function getAdminAiData(): Promise<{ chars: AiCharacter[]; agreements: AiAgreement[] } | null> {
   if (isDemo) return { chars: demoChars, agreements: [] };
-  const me = await getMe();
-  if (me?.role !== "admin") return null;
-  const sb = await supabaseServer();
+  if (!(await adminAccess()).ok) return null;
+  const sb = supabaseAdmin();
   const [{ data: c }, { data: a }] = await Promise.all([
     sb.from("ai_characters").select("*").order("created_at", { ascending: false }),
     sb.from("ai_character_agreements").select("id, character_id, title, licensor, effective_date, file_name, executed, signed_by, uploaded_at").order("uploaded_at", { ascending: false }),

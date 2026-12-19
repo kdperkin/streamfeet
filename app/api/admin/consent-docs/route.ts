@@ -1,3 +1,4 @@
+import { adminAccess } from "@/lib/admin-access";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getMe } from "@/lib/auth";
@@ -14,8 +15,8 @@ const MAX = 20_000_000;
  */
 export async function POST(req: Request) {
   if (isDemo) return NextResponse.json({ ok: true, demo: true });
-  const me = await getMe();
-  if (me?.role !== "admin") return NextResponse.json({ error: "Admins only" }, { status: 403 });
+  const me = await adminAccess();
+  if (!me.ok) return NextResponse.json({ error: "Admins only" }, { status: 403 });
 
   const form = await req.formData();
   const handle = String(form.get("handle") ?? "").trim().replace(/^@/, "").toLowerCase();
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
   const { error } = await db.from("creator_consent_documents").insert({
     user_id: prof.id, handle: prof.handle, file_path: path, file_name: safeName,
     file_sha256: createHash("sha256").update(bytes).digest("hex"), size_bytes: bytes.length,
-    note, uploaded_by: me.id,
+    note, uploaded_by: me.actorId,
   });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
@@ -47,8 +48,8 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get("id") ?? "";
   if (isDemo) return new Response("Demo mode: no real files are stored.", { status: 404 });
-  const me = await getMe();
-  if (me?.role !== "admin") return new Response("Admins only", { status: 403 });
+  const me = await adminAccess();
+  if (!me.ok) return new Response("Admins only", { status: 403 });
   const db = supabaseAdmin();
   const { data: doc } = await db.from("creator_consent_documents").select("file_path").eq("id", id).maybeSingle();
   if (!doc) return new Response("Not found", { status: 404 });

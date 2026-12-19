@@ -17,7 +17,7 @@ function mapStream(s: any): Stream {
 }
 function mapPhoto(p: any, previewBase: string): Photo {
   return { id: p.id, modelId: p.model_id, caption: p.caption, priceCents: p.price_cents, likes: p.likes_count,
-    hue: hueFrom(p.id), previewUrl: p.preview_path ? `${previewBase}/${p.preview_path}` : undefined };
+    hue: hueFrom(p.id), previewUrl: p.preview_path ? `${previewBase}/${p.preview_path}` : undefined, mediaType: p.media_type ?? "photo" };
 }
 /** Mockup creators on the live site: labelled "Mockup", no ID badge, no fake counts, nothing for sale, no fake lives. */
 const liveMockupModel = (m: Model): Model => ({ ...m, verified: false, mockup: true });
@@ -90,8 +90,8 @@ export async function getProfile(handle: string): Promise<{ model: Model; photos
     model: mapModel(p),
     photos: (photos ?? []).map((x: any) => mapPhoto(x, previewBase())),
     live: st.find((s) => s.status === "live"),
-    // Belt and braces: hide anything past its 7-day expiry even before the cron runs
-    replays: st.filter((s) => s.status === "ready" && s.expiresAt && Date.parse(s.expiresAt) > now),
+    // The creator's 3 most recent saved lives (older ones expire, see migration 0010)
+    replays: st.filter((s) => s.status === "ready").slice(0, 3),
   };
 }
 

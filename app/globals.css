@@ -266,3 +266,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
   .card { box-shadow: none; }
   .page h1 { background: none; }
 }
+
+/* Mockup gift animation (until real GIFs are in public/gifts/) */
+.gift-anim { display: inline-block; animation: gift-bounce 1.2s ease-in-out infinite; }
+@keyframes gift-bounce { 0%,100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-6px) scale(1.15) rotate(-6deg); } 60% { transform: translateY(0) scale(1.05) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .gift-anim { animation: none; } }

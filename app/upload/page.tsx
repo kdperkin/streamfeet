@@ -1,41 +1,92 @@
 "use client";
 import { useState } from "react";
+import { isDemo } from "@/lib/config";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
-/** Make a blurred teaser in the browser so the full photo never leaves the private bucket unpaid. */
-async function blurPreview(file: File): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  const w = 480, h = Math.round((img.height / img.width) * w);
+const MAX_PHOTO = 15_000_000, MAX_VIDEO = 50_000_000; // Supabase free plan: 50 MB per file
+
+/** Draw a photo, or a frame from a video, into a 480px JPEG. Paid posts get blurred so the real file stays locked. */
+async function makePreview(file: File, blur: boolean): Promise<Blob> {
+  let src: CanvasImageSource, w0: number, h0: number;
+  if (file.type.startsWith("video/")) {
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(file);
+    await new Promise<void>((res, rej) => { v.onloadeddata = () => res(); v.onerror = () => rej(new Error("Can't read this video")); });
+    v.currentTime = Math.min(1, (v.duration || 2) / 2);
+    await new Promise<void>((res) => { v.onseeked = () => res(); });
+    src = v; w0 = v.videoWidth; h0 = v.videoHeight;
+  } else {
+    const img = await createImageBitmap(file);
+    src = img; w0 = img.width; h0 = img.height;
+  }
+  const w = 480, h = Math.round((h0 / w0) * w);
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const ctx = c.getContext("2d")!;
-  ctx.filter = "blur(18px)"; ctx.drawImage(img, 0, 0, w, h);
-  return new Promise((res) => c.toBlob((b) => res(b!), "image/jpeg", 0.7));
+  if (blur) ctx.filter = "blur(18px)";
+  ctx.drawImage(src, 0, 0, w, h);
+  return new Promise((res) => c.toBlob((b) => res(b!), "image/jpeg", 0.75));
 }
 
 export default function Upload() {
   const [file, setFile] = useState<File | null>(null);
   const [caption, setCaption] = useState("");
+  const [free, setFree] = useState(false);
   const [price, setPrice] = useState("8");
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const isVideo = !!file?.type.startsWith("video/");
+
   const submit = async () => {
-    if (!file) return setMsg("Pick a photo");
-    const fd = new FormData();
-    fd.set("file", file); fd.set("preview", await blurPreview(file), "preview.jpg");
-    fd.set("caption", caption); fd.set("price", price);
-    const j = await fetch("/api/photos", { method: "POST", body: fd }).then((r) => r.json());
-    setMsg(j.error ?? (j.demo ? "Demo mode: upload skipped." : j.status === "approved" ? "Posted!" : "Uploaded. It goes live after a quick review."));
+    setMsg("");
+    if (!file) return setMsg("Pick a photo or video");
+    if (!file.type.startsWith("image/") && !isVideo) return setMsg("Photos or videos only");
+    if (file.size > (isVideo ? MAX_VIDEO : MAX_PHOTO)) return setMsg(isVideo ? "Videos up to 50 MB" : "Photos up to 15 MB");
+    const priceCents = free ? 0 : Math.round(Number(price) * 100);
+    if (!free && !(priceCents >= 100 && priceCents <= 50000)) return setMsg("Price $1 to $500, or make it free");
+    if (isDemo) return setMsg("Demo mode: upload skipped.");
+    setBusy(true);
+    try {
+      const sb = supabaseBrowser();
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return setMsg("Log in first");
+      const id = crypto.randomUUID();
+      const ext = (file.name.split(".").pop() || (isVideo ? "mp4" : "jpg")).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "bin";
+      const preview = await makePreview(file, !free);
+      // Straight to storage with the creator's own login (database rules only allow their own folder).
+      const up1 = await sb.storage.from("photos").upload(`${user.id}/${id}.${ext}`, file, { contentType: file.type });
+      if (up1.error) return setMsg(`Upload failed: ${up1.error.message}`);
+      const up2 = await sb.storage.from("previews").upload(`${user.id}/${id}.jpg`, preview, { contentType: "image/jpeg" });
+      if (up2.error) return setMsg(`Preview failed: ${up2.error.message}`);
+      const j = await fetch("/api/photos", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, ext, mediaType: isVideo ? "video" : "photo", caption, priceCents }) }).then((r) => r.json());
+      if (j.error) return setMsg(j.error);
+      setMsg("Uploaded. It goes live on your profile after a quick review.");
+      setFile(null); setCaption("");
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Upload failed");
+    } finally { setBusy(false); }
   };
+
   return (
     <div className="page">
-      <h1>Sell a photo</h1>
+      <h1>Post a photo or video</h1>
       <div className="card">
-        <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input type="file" accept="image/*,video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        {file && <p className="muted">{isVideo ? "🎬 Video" : "📸 Photo"} · {(file.size / 1e6).toFixed(1)} MB</p>}
         <div style={{ height: 8 }} />
         <input placeholder="Caption" value={caption} onChange={(e) => setCaption(e.target.value)} />
-        <div style={{ height: 8 }} />
-        <label className="muted">Price (USD)</label>
-        <input type="number" min={1} max={500} value={price} onChange={(e) => setPrice(e.target.value)} />
-        <p className="muted">Buyers see a blurred preview until they pay. You keep 80%.</p>
-        <button className="cta full" onClick={submit}>Upload</button>
+        <div className="tabs" style={{ margin: "12px 0 8px" }}>
+          <button className={free ? "on" : ""} onClick={() => setFree(true)}>Free</button>
+          <button className={!free ? "on" : ""} onClick={() => setFree(false)}>Locked (paid)</button>
+        </div>
+        {!free && (
+          <>
+            <label className="muted">Price (USD)</label>
+            <input type="number" min={1} max={500} value={price} onChange={(e) => setPrice(e.target.value)} />
+          </>
+        )}
+        <p className="muted">{free ? "Everyone on Streamfeet can see it." : "Fans see a blurred preview until they unlock it. You keep 80%."}</p>
+        <button className="cta full" onClick={submit} disabled={busy}>{busy ? "Uploading…" : "Upload"}</button>
         {msg && <p className="muted">{msg}</p>}
       </div>
     </div>

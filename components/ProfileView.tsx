@@ -1,4 +1,5 @@
 "use client";
+import MediaViewer from "./MediaViewer";
 import Link from "next/link";
 import { useState } from "react";
 import type { Model, Photo, Stream } from "@/lib/types";
@@ -6,16 +7,11 @@ import { money } from "@/lib/types";
 import { artBg, Avatar } from "./Art";
 import ReportSheet from "./ReportSheet";
 
-function expiresIn(iso?: string) {
-  if (!iso) return "";
-  const ms = Date.parse(iso) - Date.now();
-  const d = Math.floor(ms / 86400_000), h = Math.floor((ms % 86400_000) / 3600_000);
-  return d > 0 ? `${d}d ${h}h left` : `${h}h left`;
-}
 
 export default function ProfileView({ model, photos, live, replays, demo, isMe }:
   { model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean }) {
   const [tab, setTab] = useState<"photos" | "replays">("photos");
+  const [open, setOpen] = useState<React.ComponentProps<typeof MediaViewer>["item"] | null>(null);
   const [report, setReport] = useState(false);
   const [playing, setPlaying] = useState<Stream | null>(null);
   const sampleOnly = model.mockup && !demo; // mockup profile on the live site: nothing to message, report or buy
@@ -41,7 +37,7 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe }
         {isMe && (
           <div style={{ display: "flex", gap: 8 }}>
             <Link href="/settings" className="cta ghost">Edit profile</Link>
-            <Link href="/upload" className="cta ghost">+ Photo</Link>
+            <Link href="/upload" className="cta ghost">+ Photo / video</Link>
             <Link href="/live/go" className="cta">Go live</Link>
           </div>
         )}
@@ -53,32 +49,35 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe }
       )}
       <div className="tabs">
         <button className={tab === "photos" ? "on" : ""} onClick={() => setTab("photos")}>Photos {photos.length}</button>
-        <button className={tab === "replays" ? "on" : ""} onClick={() => setTab("replays")}>Lives (7 days) {replays.length}</button>
+        <button className={tab === "replays" ? "on" : ""} onClick={() => setTab("replays")}>Recent lives {replays.length}</button>
       </div>
       {tab === "photos" && (
         <div className="grid">
           {photos.map((p) => (
-            <div key={p.id} className="tile" style={{ background: artBg(p.hue) }}>
+            <button key={p.id} className="tile" style={{ background: artBg(p.hue) }} disabled={p.sample}
+              onClick={() => setOpen({ kind: "media", id: p.id, title: p.caption, priceCents: p.priceCents, isVideo: p.mediaType === "video", previewUrl: p.previewUrl })}>
               {p.previewUrl ? <img src={p.previewUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 : <span style={{ filter: "blur(8px)" }}>🦶</span>}
-              <div className="lock">{p.sample ? <span>Sample</span> : <><span>🔒 {money(p.priceCents)}</span><span>♥ {p.likes}</span></>}</div>
-            </div>
+              {p.mediaType === "video" && <span className="exp">▶ Video</span>}
+              <div className="lock">{p.sample ? <span>Sample</span> : <><span>{p.priceCents === 0 ? "Free" : `🔒 ${money(p.priceCents)}`}</span><span>♥ {p.likes}</span></>}</div>
+            </button>
           ))}
         </div>
       )}
       {tab === "replays" && (
         <>
-          <p className="muted" style={{ margin: "10px 0" }}>Past lives stay here for 7 days, then disappear automatically.</p>
+          <p className="muted" style={{ margin: "10px 0" }}>The creator's 3 most recent lives. Some are free, some are locked.</p>
           <div className="grid">
             {replays.map((s) => (
-              <button key={s.id} className="tile" style={{ background: artBg(s.hue) }} onClick={() => setPlaying(s)}>
+              <button key={s.id} className="tile" style={{ background: artBg(s.hue) }}
+                onClick={() => demo ? setPlaying(s) : setOpen({ kind: "replay", id: s.id, title: s.title, priceCents: s.priceCents ?? 0, isVideo: true })}>
                 <span>▶</span>
-                <span className="exp">⏳ {expiresIn(s.expiresAt)}{s.access === "paid" ? ` · 🔒 ${money(s.priceCents ?? 0)}` : ""}</span>
+                <span className="exp">{s.access === "paid" ? `🔒 ${money(s.priceCents ?? 0)}` : "Free"}</span>
                 <div className="lock"><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span></div>
               </button>
             ))}
           </div>
-          {replays.length === 0 && <p className="muted">No lives in the last 7 days.</p>}
+          {replays.length === 0 && <p className="muted">No saved lives yet.</p>}
         </>
       )}
       {playing && (
@@ -89,10 +88,10 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe }
             {demo
               ? <div className="tile" style={{ background: artBg(playing.hue), borderRadius: 12, aspectRatio: "9/16", maxHeight: 400, margin: "0 auto" }}>▶</div>
               : <video src={`/api/replay/${playing.id}`} controls playsInline autoPlay style={{ width: "100%", maxHeight: "60dvh", borderRadius: 12, background: "#000" }} />}
-            <p className="muted" style={{ textAlign: "center" }}>Expires in {expiresIn(playing.expiresAt)}</p>
           </div>
         </>
       )}
+      {open && <MediaViewer item={open} demo={demo} onClose={() => setOpen(null)} />}
       {report && <ReportSheet targetType="profile" targetId={model.id} userId={model.id} onClose={() => setReport(false)} />}
     </div>
   );

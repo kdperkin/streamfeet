@@ -16,7 +16,8 @@ export type Photo = {
   priceCents: number;
   likes: number;
   hue: number;          // demo placeholder art
-  previewUrl?: string;  // real blurred preview
+  previewUrl?: string;  // real blurred preview (unblurred when free)
+  mediaType?: "photo" | "video";
   sample?: boolean;     // mockup post shown on the live site: not for sale, no real likes
 };
 
