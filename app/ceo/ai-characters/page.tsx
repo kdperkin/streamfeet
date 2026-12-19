@@ -1,3 +1,4 @@
+import AdminGate from "@/components/AdminGate";
 import Link from "next/link";
 import { artBg } from "@/components/Art";
 import { AddCharacterForm, AgreementForm, StatusControls } from "@/components/AiCharacterAdmin";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** Admin: Manitech AI characters and their IP / commercial-use agreements. Separate from human creators. */
 export default async function AiAdmin() {
   const data = await getAdminAiData();
-  if (!data) return <div className="page"><h1>Admins only</h1></div>;
+  if (!data) return <AdminGate next="/ceo/ai-characters" />;
   const { chars, agreements } = data;
   const nameOf = (id: string | null) => (id ? chars.find((c) => c.id === id)?.fictional_name ?? "unknown" : "All characters");
   const signedFor = (id: string) => agreements.some((a) => a.executed && (a.character_id === id || a.character_id === null));
