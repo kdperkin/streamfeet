@@ -7,6 +7,7 @@ import { artBg, Avatar } from "./Art";
 import ReportSheet from "./ReportSheet";
 import Logo from "./Logo";
 import { usePayMethods } from "@/lib/usePayMethods";
+import { signInToBuy } from "@/lib/signin";
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n));
 
@@ -58,6 +59,7 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
   };
   const buy = async (provider?: "paypal") => {
     const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ photoId: photo.id, provider }) });
+    if (r.status === 401) return signInToBuy();
     const j = await r.json();
     if (j.url) location.href = j.url; else if (j.unlocked) setUnlocked(true); else alert(j.error);
   };

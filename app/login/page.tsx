@@ -2,6 +2,7 @@
 import Logo from "@/components/Logo";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { safeNext } from "@/lib/signin";
 
 /** Sign up / log in with email + password (or a one-time email link). New accounts go to /onboarding. */
 export default function Login() {
@@ -17,6 +18,7 @@ export default function Login() {
   useEffect(() => {
     const n = new URLSearchParams(location.search).get("notice");
     if (n === "confirmed") { setMode("login"); setMsg("Your email is confirmed. Log in with your email and password."); }
+    if (n === "buy") setMsg("Log in or create a free account to buy. You'll come right back.");
     if (n === "link-expired") { setMode("login"); setMsg("That email link was already used or expired. Try logging in. If your email isn't confirmed yet, sign up again to get a new link."); }
   }, []);
 
@@ -41,7 +43,8 @@ export default function Login() {
         if (j.ok) {
           const { error } = await sb.auth.signInWithPassword({ email, password: pw });
           if (error) return setMsg("Account created. Log in to continue.");
-          location.href = "/onboarding";
+          const next = safeNext(new URLSearchParams(location.search).get("next"));
+          location.href = next ? `/onboarding?next=${encodeURIComponent(next)}` : "/onboarding";
           return;
         }
         // j.useEmail: the email step is switched back on
@@ -58,7 +61,8 @@ export default function Login() {
           ? "Confirm your email first. Check your inbox and spam folder for the link." : "Wrong email or password");
         const { data: { user } } = await sb.auth.getUser();
         const { data: p } = user ? await sb.from("profiles").select("id").eq("id", user.id).maybeSingle() : { data: null };
-        location.href = p ? "/" : "/onboarding";
+        const next = safeNext(new URLSearchParams(location.search).get("next"));
+        location.href = p ? (next ?? "/") : next ? `/onboarding?next=${encodeURIComponent(next)}` : "/onboarding";
       }
     } finally { setBusy(false); }
   };

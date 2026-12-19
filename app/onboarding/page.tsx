@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { safeNext } from "@/lib/signin";
 import { CONSENT_INTRO, CONSENT_KEYS, CONSENT_SECTIONS, CONSENT_TITLE, CONSENT_VERSION } from "@/lib/consent";
 
 /**
@@ -27,6 +28,9 @@ export default function Onboarding() {
     setMsg("");
     const j = await post("/api/onboarding", { role, handle, displayName: handle, birthdate: dob, bio, consent: c, signatureName, consentVersion: CONSENT_VERSION });
     if (j.error) return setMsg(j.error);
+    // Came here from a Buy button: fans go straight back to finish buying.
+    const next = safeNext(new URLSearchParams(location.search).get("next"));
+    if (next && role === "buyer") { location.href = next; return; }
     setSaved(true); setMsg(j.demo ? "Saved (demo mode)." : "Saved.");
   };
   const verifyId = async () => {

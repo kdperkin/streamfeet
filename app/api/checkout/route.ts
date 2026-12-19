@@ -16,10 +16,12 @@ const TOPUPS = [1000, 2500, 5000, 10000, 25000];
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const paypal = body.provider === "paypal";
-  if (isDemo || (!paypal && !paymentsEnabled())) return NextResponse.json({ demo: true, unlocked: true });
-  if (paypal && !paypalEnabled()) return NextResponse.json({ error: "PayPal isn't set up yet" }, { status: 400 });
+  if (isDemo) return NextResponse.json({ demo: true, unlocked: true });
+  // Everyone signs in before buying anything.
   const me = await getMe();
   if (!me) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
+  if (paypal && !paypalEnabled()) return NextResponse.json({ error: "PayPal isn't set up yet" }, { status: 400 });
+  if (!paypal && !paymentsEnabled()) return NextResponse.json({ error: "Card payments aren't set up yet" }, { status: 400 });
 
   try {
     if (body.photoId) {
