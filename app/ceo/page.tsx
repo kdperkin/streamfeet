@@ -79,19 +79,19 @@ export default async function Admin() {
         <a href="#reports" className="cta ghost" style={{ marginTop: 0 }}>Reports ({reports.length})</a>
       </div>
       <div className="card">
-        <div className="row"><h2 style={{ margin: 0 }}>Sign-ups</h2><Link href="/admin/signups" className="cta ghost">View all</Link></div>
+        <div className="row"><h2 style={{ margin: 0 }}>Sign-ups</h2><Link href="/ceo/signups" className="cta ghost">View all</Link></div>
         <p className="muted">Every account that has signed up, newest first, with CSV export.</p>
       </div>
       <div className="card">
-        <div className="row"><h2 style={{ margin: 0 }}>Signed creator agreements</h2><Link href="/admin/consents" className="cta ghost">View all</Link></div>
+        <div className="row"><h2 style={{ margin: 0 }}>Signed creator agreements</h2><Link href="/ceo/consents" className="cta ghost">View all</Link></div>
         <p className="muted">Kept permanently for legal records. Latest signatures:</p>
         {consents.map((c) => (
-          <div className="row" key={c.id}><Link href={`/admin/consents/${c.id}`}>@{c.handle} · {c.signature_name}</Link><span className="muted">{fmtDate(c.signed_at)}</span></div>
+          <div className="row" key={c.id}><Link href={`/ceo/consents/${c.id}`}>@{c.handle} · {c.signature_name}</Link><span className="muted">{fmtDate(c.signed_at)}</span></div>
         ))}
         {consents.length === 0 && <p className="muted">None yet.</p>}
       </div>
       <div className="card">
-        <div className="row"><h2 style={{ margin: 0 }}>AI characters (Manitech)</h2><Link href="/admin/ai-characters" className="cta ghost">Manage</Link></div>
+        <div className="row"><h2 style={{ margin: 0 }}>AI characters (Manitech)</h2><Link href="/ceo/ai-characters" className="cta ghost">Manage</Link></div>
         <p className="muted">Synthetic promo characters and their IP agreements. Kept separate from creators and creator consent.</p>
       </div>
       <h2 id="lives">Live now ({lives.length})</h2>

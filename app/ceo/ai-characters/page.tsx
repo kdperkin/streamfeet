@@ -15,7 +15,7 @@ export default async function AiAdmin() {
   const signedFor = (id: string) => agreements.some((a) => a.executed && (a.character_id === id || a.character_id === null));
   return (
     <div className="page">
-      <p><Link href="/admin" className="muted">‹ Back to dashboard</Link></p>
+      <p><Link href="/ceo" className="muted">‹ Back to dashboard</Link></p>
       <h1>AI characters ({AI_OWNER})</h1>
       <p className="muted">Synthetic promotional characters. They are not creators: no profile, no sales, no messages, no lives, no verification. Their agreements are kept apart from creator consent forms. Public gallery: <Link href="/ai-characters">/ai-characters</Link>.</p>
 

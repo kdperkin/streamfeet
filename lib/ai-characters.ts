@@ -22,7 +22,7 @@ export type AiAgreement = { id: string; character_id: string | null; title: stri
 
 // Demo mode: neutral placeholder art and placeholder names only.
 const demoChars: AiCharacter[] = [
-  { id: "ai1", fictional_name: "Sample Character A", description: "Placeholder art. Upload Manitech's characters in /admin/ai-characters.", owner_org: AI_OWNER, status: "released", allowed_uses: ["gallery", "banner", "landing", "demo"], provenance_type: "generator_output", provenance_ref: "demo", released_at: new Date().toISOString(), created_at: new Date().toISOString(), hue: 330 },
+  { id: "ai1", fictional_name: "Sample Character A", description: "Placeholder art. Upload Manitech's characters in /ceo/ai-characters.", owner_org: AI_OWNER, status: "released", allowed_uses: ["gallery", "banner", "landing", "demo"], provenance_type: "generator_output", provenance_ref: "demo", released_at: new Date().toISOString(), created_at: new Date().toISOString(), hue: 330 },
   { id: "ai2", fictional_name: "Sample Character B", description: "Placeholder art.", owner_org: AI_OWNER, status: "released", allowed_uses: ["gallery", "demo"], provenance_type: "license_record", provenance_ref: "demo", released_at: new Date().toISOString(), created_at: new Date().toISOString(), hue: 260 },
   { id: "ai3", fictional_name: "Sample Character C", description: "On hold until provenance is recorded.", owner_org: AI_OWNER, status: "held", allowed_uses: ["gallery"], provenance_type: null, provenance_ref: null, released_at: null, created_at: new Date().toISOString(), hue: 30 },
 ];
