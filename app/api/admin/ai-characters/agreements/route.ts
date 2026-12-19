@@ -1,3 +1,4 @@
+import { adminAccess } from "@/lib/admin-access";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getMe } from "@/lib/auth";
@@ -16,8 +17,8 @@ const MAX = 20_000_000;
  */
 export async function POST(req: Request) {
   if (isDemo) return NextResponse.json({ ok: true, demo: true });
-  const me = await getMe();
-  if (me?.role !== "admin") return NextResponse.json({ error: "Admins only" }, { status: 403 });
+  const me = await adminAccess();
+  if (!me.ok) return NextResponse.json({ error: "Admins only" }, { status: 403 });
   const f = await req.formData();
   const file = f.get("file");
   if (!(file instanceof File) || file.size === 0 || file.size > MAX) return NextResponse.json({ error: "Choose a PDF up to 20MB" }, { status: 400 });
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
   const { error } = await db.from("ai_character_agreements").insert({
     character_id: characterId, title, executed, signed_by: signedBy, effective_date: effective, file_path: path, file_name: name,
     file_sha256: createHash("sha256").update(bytes).digest("hex"), size_bytes: bytes.length,
-    note: String(f.get("note") ?? "").slice(0, 500) || null, uploaded_by: me.id,
+    note: String(f.get("note") ?? "").slice(0, 500) || null, uploaded_by: me.actorId,
   });
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true });
@@ -45,8 +46,8 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   if (isDemo) return new Response("Demo mode: no real files are stored.", { status: 404 });
-  const me = await getMe();
-  if (me?.role !== "admin") return new Response("Admins only", { status: 403 });
+  const me = await adminAccess();
+  if (!me.ok) return new Response("Admins only", { status: 403 });
   const id = new URL(req.url).searchParams.get("id") ?? "";
   const db = supabaseAdmin();
   const { data: doc } = await db.from("ai_character_agreements").select("file_path").eq("id", id).maybeSingle();

@@ -1,3 +1,4 @@
+import { adminAccess } from "@/lib/admin-access";
 import { isDemo } from "./config";
 import { getMe, isAdminEmail } from "./auth";
 import { supabaseAdmin, supabaseServer } from "./supabase/server";
@@ -11,8 +12,7 @@ export type Signup = {
 /** True when the current visitor may see sign-up records (admin role, or an ADMIN_EMAILS address). */
 export async function canSeeSignups(): Promise<boolean> {
   if (isDemo) return true;
-  const me = await getMe();
-  if (me?.role === "admin") return true;
+  if ((await adminAccess()).ok) return true;
   const { data: { user } } = await (await supabaseServer()).auth.getUser();
   return !!user?.email_confirmed_at && isAdminEmail(user.email);
 }
