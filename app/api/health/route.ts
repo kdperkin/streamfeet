@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isDemo, liveEnabled, recordingEnabled } from "@/lib/config";
 import { paymentsEnabled } from "@/lib/payments";
 import { paypalEnabled } from "@/lib/paypal";
+import { serverKeyWorks } from "@/lib/setup";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ export async function GET() {
     demo: isDemo,
     database: !isDemo,
     serverKey: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+    serverKeyWorks: await serverKeyWorks(),
     adminEmailSet: !!process.env.ADMIN_EMAILS,
     siteUrl: !!process.env.NEXT_PUBLIC_SITE_URL,
     live: liveEnabled,

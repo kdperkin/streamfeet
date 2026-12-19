@@ -156,6 +156,7 @@ export default function Settings() {
 
       <div className="card">
         <h2>Account</h2>
+        <Link href="/dashboard" className="list-btn">My dashboard</Link>
         <Link href="/wallet" className="list-btn">Wallet</Link>
         <div style={{ display: "flex", gap: 8, padding: "10px 0" }}>
           <input type="password" autoComplete="new-password" placeholder="New password" value={newPw} onChange={(e) => setNewPw(e.target.value)} />

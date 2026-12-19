@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDemo } from "@/lib/config";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { isBadKeyError } from "@/lib/setup";
 
 /**
  * Sign-up without the confirmation email (CEO's call, 2026-12-16: emails were blocking sign-ups).
@@ -20,6 +21,8 @@ export async function POST(req: Request) {
   if (error) {
     if (/already|registered|exists/i.test(error.message)) return NextResponse.json({ error: "exists" }, { status: 409 });
     console.error("signup failed", error.message);
+    // Server key wrong or missing in Vercel: fall back to Supabase's normal browser sign-up so people can still join.
+    if (isBadKeyError(error.message)) return NextResponse.json({ useEmail: true, fallback: true });
     return NextResponse.json({ error: "Couldn't create your account. Try again in a minute." }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
