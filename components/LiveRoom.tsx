@@ -10,6 +10,7 @@ import GiftSheet from "./GiftSheet";
 import ReportSheet from "./ReportSheet";
 import { useLiveFx } from "./useLiveFx";
 import { usePayMethods } from "@/lib/usePayMethods";
+import { signInToBuy } from "@/lib/signin";
 
 /** Viewer screen: watch, tap anywhere to like, send gifts. */
 export default function LiveRoom({ stream, model, demo, hasAccess = true }: { stream: Stream; model: Model; demo: boolean; hasAccess?: boolean }) {
@@ -87,8 +88,10 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
 
   const buyTicket = async (method: "wallet" | "card" | "paypal") => {
     setPayErr("");
-    const j = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ streamId: stream.id, method }) }).then((r) => r.json());
+    const r = await fetch("/api/tickets", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ streamId: stream.id, method }) });
+    if (r.status === 401) return signInToBuy();
+    const j = await r.json();
     if (j.url) { location.href = j.url; return; }
     if (j.error) return setPayErr(j.error);
     if (method === "wallet") setBalance((b) => b - (stream.priceCents ?? 0));
@@ -128,6 +131,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
   const sendGift = async (g: Gift) => {
     setGifts(false);
     const r = await fetch("/api/gifts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ streamId: stream.id, giftId: g.id }) });
+    if (r.status === 401) return signInToBuy();
     const j = await r.json();
     if (!j.ok) return toast(j.error ?? "Gift failed");
     setBalance((b) => b - g.priceCents);

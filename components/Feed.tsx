@@ -7,6 +7,7 @@ import { artBg, Avatar } from "./Art";
 import ReportSheet from "./ReportSheet";
 import Logo from "./Logo";
 import { usePayMethods } from "@/lib/usePayMethods";
+import { signInToBuy } from "@/lib/signin";
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n));
 
@@ -41,6 +42,7 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
   const like = (on: boolean) => {
     if (on === liked) return;
     setLiked(on); setLikes((n) => n + (on ? 1 : -1));
+    if (photo.sample) return; // mockup post: like stays on this screen only
     fetch("/api/like", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ type: "photo", id: photo.id, liked: on }) });
   };
@@ -57,6 +59,7 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
   };
   const buy = async (provider?: "paypal") => {
     const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ photoId: photo.id, provider }) });
+    if (r.status === 401) return signInToBuy();
     const j = await r.json();
     if (j.url) location.href = j.url; else if (j.unlocked) setUnlocked(true); else alert(j.error);
   };
@@ -72,12 +75,14 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
         <Link href={`/u/${model.handle}`}><Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} /></Link>
         <button onClick={() => like(!liked)}><span className={`big${liked ? " liked" : ""}`}>♥</span>{k(likes)}</button>
         <button onClick={() => navigator.share?.({ url: `${location.origin}/u/${model.handle}` })}><span className="big">↗</span>Share</button>
-        <button onClick={() => setReport(true)}><span className="big">⋯</span></button>
+        {!photo.sample && <button onClick={() => setReport(true)}><span className="big">⋯</span></button>}
       </div>
       <div className="meta" onClick={(e) => e.stopPropagation()}>
         <Link href={`/u/${model.handle}`} className="handle">@{model.handle} {model.verified && <span className="badge-ok">✓ 18+ ID</span>}{model.mockup && <span className="badge-mock">Mockup</span>}</Link>
         <div className="cap">{photo.caption}</div>
-        {unlocked
+        {photo.sample
+          ? <span className="cta ghost">Sample post · not for sale</span>
+          : unlocked
           ? <span className="cta ghost">Unlocked ✓</span>
           : <>
               <button className="cta" onClick={() => buy()}>🔓 Unlock {money(photo.priceCents)}</button>

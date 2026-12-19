@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { money } from "@/lib/types";
 import { usePayMethods } from "@/lib/usePayMethods";
+import { signInToBuy } from "@/lib/signin";
 
 type Txn = { kind: string; amount_cents: number; note: string; created_at: string };
 type Payout = { amount_cents: number; method: string; status: string; created_at: string; paid_at?: string };
@@ -21,7 +22,7 @@ export default function Wallet() {
   const [via, setVia] = useState<"ccbill" | "paypal">("ccbill");
   const pay = usePayMethods();
   useEffect(() => { if (pay.paypal && !pay.card) setVia("paypal"); }, [pay.paypal, pay.card]);
-  const load = () => fetch("/api/wallet").then((r) => r.json()).then(setW);
+  const load = () => fetch("/api/wallet").then((r) => { if (r.status === 401) { signInToBuy(); return null; } return r.json(); }).then((j) => j && setW(j));
   useEffect(() => {
     load();
     const p = new URLSearchParams(location.search).get("paypal");
@@ -30,8 +31,10 @@ export default function Wallet() {
   }, []);
 
   const topup = async (cents: number) => {
-    const j = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ topupCents: cents, provider: via }) }).then((r) => r.json());
+    const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ topupCents: cents, provider: via }) });
+    if (r.status === 401) return signInToBuy();
+    const j = await r.json();
     if (j.url) location.href = j.url;
     else if (j.demo && w) { setW({ ...w, balanceCents: w.balanceCents + cents,
       txns: [{ kind: "topup", amount_cents: cents, note: "Wallet top-up (demo)", created_at: new Date().toISOString() }, ...w.txns] }); }

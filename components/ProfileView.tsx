@@ -18,16 +18,18 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe }
   const [tab, setTab] = useState<"photos" | "replays">("photos");
   const [report, setReport] = useState(false);
   const [playing, setPlaying] = useState<Stream | null>(null);
+  const sampleOnly = model.mockup && !demo; // mockup profile on the live site: nothing to message, report or buy
 
   return (
     <div className="page">
-      <div className="row"><Link href="/">‹ Back</Link>{isMe ? <Link href="/settings" aria-label="Settings">⚙</Link> : <button onClick={() => setReport(true)} aria-label="Report or block">⋯</button>}</div>
+      <div className="row"><Link href="/">‹ Back</Link>{isMe ? <Link href="/settings" aria-label="Settings">⚙</Link> : sampleOnly ? <span /> : <button onClick={() => setReport(true)} aria-label="Report or block">⋯</button>}</div>
       <div className="prof-head">
         <Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} live={!!live} />
         <div style={{ fontWeight: 800, fontSize: 18 }}>{model.displayName}</div>
         <div className="muted">@{model.handle} {model.verified && <span className="badge-ok">✓ 18+ ID verified</span>}{model.mockup && <span className="badge-mock">Mockup profile</span>}</div>
         <div style={{ fontSize: 14 }}>{model.bio}</div>
-        {!isMe && (
+        {sampleOnly && <p className="muted" style={{ fontSize: 13 }}>This is a sample profile to show how Streamfeet looks. It is not a real creator.</p>}
+        {!isMe && !sampleOnly && (
           <div style={{ display: "flex", gap: 8 }}>
             <button className="cta ghost" onClick={async () => {
               const j = await fetch("/api/messages/start", { method: "POST", headers: { "content-type": "application/json" },
@@ -59,7 +61,7 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe }
             <div key={p.id} className="tile" style={{ background: artBg(p.hue) }}>
               {p.previewUrl ? <img src={p.previewUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 : <span style={{ filter: "blur(8px)" }}>🦶</span>}
-              <div className="lock"><span>🔒 {money(p.priceCents)}</span><span>♥ {p.likes}</span></div>
+              <div className="lock">{p.sample ? <span>Sample</span> : <><span>🔒 {money(p.priceCents)}</span><span>♥ {p.likes}</span></>}</div>
             </div>
           ))}
         </div>
