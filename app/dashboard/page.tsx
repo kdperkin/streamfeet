@@ -68,7 +68,7 @@ export default async function Dashboard() {
   return (
     <div className="page">
       <div className="row"><h1 style={{ margin: 0 }}>My dashboard</h1><Link href={`/u/${me.handle}`} className="muted">@{me.handle}</Link></div>
-      {me.role === "admin" && <Link href="/admin" className="cta full" style={{ marginBottom: 12 }}>Open CEO dashboard</Link>}
+      {me.role === "admin" && <Link href="/ceo" className="cta full" style={{ marginBottom: 12 }}>Open CEO dashboard</Link>}
       {profile.is_banned && <div className="card" style={{ borderColor: "var(--live)" }}><b>Your account is suspended.</b> <span className="muted">Contact support if you think this is a mistake.</span></div>}
 
       <div className="row" style={{ gap: 8, marginBottom: 12 }}>

@@ -32,7 +32,7 @@ With no keys in `.env.local`, the app runs on sample data:
 - **/onboarding**: model setup (consent agreement, ID check, payout details).
 - **/login**: create an account or log in (email + password, or a one-time email link; forgot password).
 - **/settings** (Profile → Edit profile): profile photo, name, handle, bio; payout account (Paxum, ACH, wire, USDC); verification status; manage/delete photos; change password; log out.
-- **/admin**: ID checks, reports, withdrawals, photo review.
+- **/ceo**: ID checks, reports, withdrawals, photo review.
 
 > Phone camera note: browsers only allow the camera on `https://` or `localhost`. To test Go Live on a real phone, deploy (see below) or use a tunnel such as `ngrok http 3000`.
 
@@ -49,20 +49,20 @@ Paxum has no "connect" login for outside apps, so creators enter the email on th
 
 1. Creator opens `/verify` and takes 3 photos on their phone: ID front, ID back (optional for passports), and a selfie holding the ID.
 2. Photos go to the private `id-docs` bucket. Nobody can load them from the browser; the creator's status becomes **In review**.
-3. You open `/admin` → **ID checks to review**. The photos open through 5-minute private links. Compare the face, check the ID looks real, then type in the legal name, date of birth, ID type, last 4 digits and expiry, and tap **Approve**, or pick a reason and **Reject**.
+3. You open `/ceo` → **ID checks to review**. The photos open through 5-minute private links. Compare the face, check the ID looks real, then type in the legal name, date of birth, ID type, last 4 digits and expiry, and tap **Approve**, or pick a reason and **Reject**.
 4. The database refuses to approve anyone under 18 or with an expired ID, records who reviewed it and when, and only then marks the creator verified. Rejected creators see the reason and can resubmit.
 
 Run `supabase/migrations/0004_manual_id_verification.sql`. Tested on Postgres 16 (creators can't approve themselves, under-18 and expired IDs are refused, reviewing twice is refused).
 
-Keep these records safe: they're what you'd show if asked to prove a creator's age. Decide a retention policy with a lawyer, and limit `/admin` to people you trust.
+Keep these records safe: they're what you'd show if asked to prove a creator's age. Decide a retention policy with a lawyer, and limit `/ceo` to people you trust.
 
 ## Creator agreement (signed consent, kept for legal records)
 
 1. On `/onboarding` a creator reads the **Streamfeet Creator Agreement and Consent**: 12 checkboxes in three parts (age and identity, content guidelines, pay and earnings: 80/20 split, 7-day hold, $20 minimum, chargebacks, on-platform payments only, taxes). They type their full legal name as a signature. The save button stays off until every box is ticked and the name is typed, and the server checks again.
 2. Each signature is saved in `creator_consents`: creator id + handle, typed name, form version, **full text they saw** + its SHA-256, every checkbox, date/time, IP address and device. Until a creator has signed, the database blocks posting and going live.
-3. **CEO dashboard:** `/admin` shows the latest signatures; `/admin/consents` lists all of them with **Download all (CSV)**; each record opens as a printable page (Print / save as PDF).
+3. **CEO dashboard:** `/ceo` shows the latest signatures; `/ceo/consents` lists all of them with **Download all (CSV)**; each record opens as a printable page (Print / save as PDF).
 4. **Permanent:** the database refuses any edit, delete or wipe of these records, even by admins, and they stay after a creator deletes their account.
-5. **Your own signed PDFs:** on `/admin/consents` you can upload a creator's separately signed consent PDF (private `consent-docs` bucket, admins only, opened through 5-minute links, also permanent). An upload is stored for records only: it never ticks boxes or unlocks posting. The creator still signs in the app.
+5. **Your own signed PDFs:** on `/ceo/consents` you can upload a creator's separately signed consent PDF (private `consent-docs` bucket, admins only, opened through 5-minute links, also permanent). An upload is stored for records only: it never ticks boxes or unlocks posting. The creator still signs in the app.
 6. Changing the wording? Edit `lib/consent.ts` and bump `CONSENT_VERSION`; old signatures keep the text they signed. **Have a lawyer review the text before launch.**
 
 Run `supabase/migrations/0006_creator_consents.sql`. Tested on Postgres 16: records can't be edited, deleted or truncated (even by the service role), creators see only their own, admins see all, unticked forms are refused, records survive account deletion. This migration also **fixes a security gap**: the column `REVOKE` in 0001 doesn't take effect on Supabase, so a signed-in user could mark themselves ID-verified or consented. A trigger now makes verification, consent, payout and ban fields server-only.
@@ -74,7 +74,7 @@ A separate area for AI-generated promotional characters owned by Manitech Corpor
 - **Not creators:** characters live in their own `ai_characters` table, not `profiles`. They can't sell, message, go live, be ID-verified or appear in the creator feed. The database forces `ai_generated = true`.
 - **Public gallery** at `/ai-characters`: released characters only, each with an "AI-generated" tag and the line "Fictional character created with AI and owned by Manitech Corporation. Not a real person and not a Streamfeet creator." No buy or message buttons.
 - **Promo use:** each character is cleared per use (gallery, promo banners, landing pages, app demos). `components/AiPromoBanner.tsx` shows banner-cleared characters (currently on the Live page); call `getReleasedCharacters("landing")` etc. for other placements.
-- **Admin** at `/admin/ai-characters`: add a character (image + fictional name), file **AI Character IP and Commercial Use Authorization Agreements** (private `ai-character-agreements` bucket, admins only, permanent, kept apart from creator consent forms), and release / hold / retire.
+- **Admin** at `/ceo/ai-characters`: add a character (image + fictional name), file **AI Character IP and Commercial Use Authorization Agreements** (private `ai-character-agreements` bucket, admins only, permanent, kept apart from creator consent forms), and release / hold / retire.
 - **Hold until cleared:** every character starts on hold. Release needs (1) a **signed** agreement on file for that character or for all characters, with the signer's name and title, and (2) a provenance record: the generator output record (tool, account, job or prompt id, date) or a license record. Unsigned drafts can be filed but don't unlock release. Images sit in a private bucket and are only served once released.
 
 Run `supabase/migrations/0007_ai_characters.sql`. Tested on Postgres 16: held characters are hidden from the public, release is refused without a signed agreement or provenance, non-admins can't release or read agreements, characters can't be marked non-AI, agreements can't be edited or deleted.
@@ -110,7 +110,7 @@ Run `supabase/migrations/0005_messages_paid_lives.sql`. Tested on Postgres 16 (f
 | Unlock photo | Fan | Paid straight through CCBill or PayPal (not from the wallet); the model earns 80%. |
 | Hold | System | Each earning is held 7 days so chargebacks can be taken back before money leaves. |
 | Withdraw | Model | Wallet tab → Withdraw (minimum $20, one request at a time) → goes to the admin queue. |
-| Send payout | You | `/admin` → Withdrawals to send → pay it in Paxum / bank / USDC → tap **Mark paid** (or **Return to balance**). |
+| Send payout | You | `/ceo` → Withdrawals to send → pay it in Paxum / bank / USDC → tap **Mark paid** (or **Return to balance**). |
 | Chargeback / refund | System | Photo access revoked and the model's share deducted; reversed top-ups are taken off the fan's balance. |
 
 The database rules for all of this are in `supabase/migrations/0002_wallet_payouts.sql`. They were tested on Postgres 16: duplicate webhooks credit once, gifts fail without enough balance, withdrawals respect the hold and the $20 minimum, and only admins can mark payouts paid.
@@ -160,7 +160,7 @@ Code: `lib/paypal.ts` (PayPal API), `lib/fulfill.ts` (shared with CCBill), `app/
 - **Paying models.** CCBill pays the platform. Each sale/gift writes the model's 80% share to the `earnings` table; models save payout details (Paxum, ACH, wire, USDC) in onboarding. Start with a weekly manual payout from that table, then automate (e.g. Paxum mass pay API). Collect W-9/W-8BEN tax forms from models before paying.
 - **Age verification for viewers.** The 18+ gate is a self-declared date of birth. Several US states and the UK require stronger age assurance for adult sites. Get a lawyer's read on where you'll operate.
 - **Record keeping.** If any content could be considered sexually explicit, US 18 U.S.C. §2257 record-keeping may apply. The schema stores the ID check record and every signed creator agreement (full text, signature, time, IP) for every model.
-- **Moderation provider.** `lib/moderation.ts` has stubs. Until wired up, every photo waits for manual approval in `/admin`. Add image scanning (e.g. Hive, AWS Rekognition) and CSAM hash matching (PhotoDNA / Thorn Safer) before opening sign-ups.
+- **Moderation provider.** `lib/moderation.ts` has stubs. Until wired up, every photo waits for manual approval in `/ceo`. Add image scanning (e.g. Hive, AWS Rekognition) and CSAM hash matching (PhotoDNA / Thorn Safer) before opening sign-ups.
 - **Terms, privacy policy, DMCA takedown process** pages still need writing.
 
 ## Safety features already built
@@ -168,7 +168,7 @@ Code: `lib/paypal.ts` (PayPal API), `lib/fulfill.ts` (shared with CCBill), `app/
 - 18+ gate for every visitor; models must pass ID + selfie check and sign the written creator agreement before they can post or go live (enforced in the database, not just the UI).
 - Report sheet on every photo, live and profile. "Under 18" and "non-consensual" reports hide the content instantly pending review.
 - Block: blocked users can't watch that model's lives or send gifts.
-- Text filter on titles, captions, bios. Admin queue at `/admin`.
+- Text filter on titles, captions, bios. Admin queue at `/ceo`.
 - Full-res photos sit in a private bucket; buyers see a blurred preview made on upload.
 - Site is set to `noindex` until launch.
 

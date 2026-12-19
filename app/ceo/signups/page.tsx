@@ -27,7 +27,7 @@ export default async function Signups({ searchParams }: { searchParams: Promise<
   ];
   return (
     <div className="page">
-      <div className="row"><h1 style={{ margin: 0 }}>Sign-ups</h1><Link href="/admin" className="cta ghost">Back</Link></div>
+      <div className="row"><h1 style={{ margin: 0 }}>Sign-ups</h1><Link href="/ceo" className="cta ghost">Back</Link></div>
       {isDemo && <p className="muted">Demo mode: the site has no database keys, so nothing is recorded yet.</p>}
       <div className="card" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, textAlign: "center" }}>
         {stats.map(([k, v]) => <div key={k}><b style={{ fontSize: 22 }}>{v}</b><div className="muted">{k}</div></div>)}

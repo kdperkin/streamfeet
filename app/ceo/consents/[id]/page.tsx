@@ -13,7 +13,7 @@ export default async function ConsentRecordPage({ params }: { params: Promise<{ 
   if (!r) return <div className="page"><h1>Record not found</h1></div>;
   return (
     <div className="page">
-      <p className="noprint"><Link href="/admin/consents" className="muted">‹ All agreements</Link> <PrintButton /></p>
+      <p className="noprint"><Link href="/ceo/consents" className="muted">‹ All agreements</Link> <PrintButton /></p>
       <h1>Signed creator agreement</h1>
       <div className="card">
         <table className="consent-table"><tbody>

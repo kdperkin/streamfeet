@@ -12,7 +12,7 @@ export default async function Consents() {
   const docs = (await listConsentDocs()) ?? [];
   return (
     <div className="page">
-      <p className="noprint"><Link href="/admin" className="muted">‹ Back to dashboard</Link></p>
+      <p className="noprint"><Link href="/ceo" className="muted">‹ Back to dashboard</Link></p>
       <h1>Signed creator agreements ({rows.length})</h1>
       <p className="muted">Every creator signs before they can post or go live. Records are permanent: they cannot be edited or deleted, even by admins, and they stay after an account is deleted.</p>
       <p className="noprint"><a className="cta" href="/api/admin/consents/export">⬇ Download all (CSV)</a></p>
@@ -29,7 +29,7 @@ export default async function Consents() {
                   <td>{r.signature_name}</td>
                   <td>{r.form_version}</td>
                   <td>{ticked === CONSENT_KEYS.length ? "✓ all " : ""}{ticked}/{Object.keys(r.checkboxes ?? {}).length || CONSENT_KEYS.length}</td>
-                  <td><Link href={`/admin/consents/${r.id}`}>View</Link></td>
+                  <td><Link href={`/ceo/consents/${r.id}`}>View</Link></td>
                 </tr>
               );
             })}
