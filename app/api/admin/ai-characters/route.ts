@@ -1,3 +1,4 @@
+import { adminAccess } from "@/lib/admin-access";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { AI_USES } from "@/lib/ai-characters";
@@ -10,8 +11,8 @@ const MAX = 15_000_000;
 /** Admin: add an AI character (multipart: name, description, image, uses[]). Always starts on HOLD. */
 export async function POST(req: Request) {
   if (isDemo) return NextResponse.json({ ok: true, demo: true });
-  const me = await getMe();
-  if (me?.role !== "admin") return NextResponse.json({ error: "Admins only" }, { status: 403 });
+  const me = await adminAccess();
+  if (!me.ok) return NextResponse.json({ error: "Admins only" }, { status: 403 });
   const f = await req.formData();
   const name = String(f.get("name") ?? "").trim();
   const description = String(f.get("description") ?? "").trim().slice(0, 500);
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   if (up.error) return NextResponse.json({ error: up.error.message }, { status: 500 });
   const { error } = await db.from("ai_characters").insert({
     fictional_name: name, description, image_path: path, image_sha256: createHash("sha256").update(bytes).digest("hex"),
-    allowed_uses: uses.length ? uses : ["gallery"], created_by: me.id,
+    allowed_uses: uses.length ? uses : ["gallery"], created_by: me.actorId,
   });
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true });

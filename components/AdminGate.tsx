@@ -1,10 +1,17 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
+import { ceoLoginConfigured } from "@/lib/ceo-session";
 
 /** Shown instead of "Admins only": says who is signed in (if anyone) and what to do next. */
 export default async function AdminGate({ next = "/ceo" }: { next?: string }) {
   const sb = await supabaseServer();
   const { data: { user } } = await sb.auth.getUser();
+  if (ceoLoginConfigured()) return (
+    <div className="page">
+      <h1>CEO dashboard</h1>
+      <Link href={`/ceo/login?next=${encodeURIComponent(next)}`} className="cta full">Sign in with the CEO username and password</Link>
+    </div>
+  );
   return (
     <div className="page">
       <h1>CEO dashboard</h1>

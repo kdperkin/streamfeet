@@ -1,30 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { CEO_COOKIE, ceoLoginConfigured, verifyCeoToken } from "@/lib/ceo-session";
 
 /**
- * CEO dashboard lock (2026-12-19). The dashboard lives at /ceo (moved from /admin).
- * Before the page even loads, the browser asks for a username and password.
- * Set them in Vercel (never in code): CEO_USERNAME and CEO_PASSWORD, then redeploy.
- * The signed-in account must ALSO be an admin (ADMIN_EMAILS), so this is a second lock, not the only one.
- * If the two env vars are missing, this lock is off and only the admin-account check applies.
+ * CEO dashboard lock. When CEO_USERNAME and CEO_PASSWORD are set in Vercel, every /ceo page needs the
+ * CEO sign-in at /ceo/login (no Supabase account needed). If they aren't set, an admin account still gets in.
  */
-export function proxy(req: NextRequest) {
-  const user = process.env.CEO_USERNAME, pass = process.env.CEO_PASSWORD;
-  if (!user || !pass) return NextResponse.next();
-  const header = req.headers.get("authorization") ?? "";
-  if (header.startsWith("Basic ")) {
-    let decoded = "";
-    try { decoded = atob(header.slice(6)); } catch { /* bad header */ }
-    const i = decoded.indexOf(":");
-    if (i > 0 && same(decoded.slice(0, i), user) && same(decoded.slice(i + 1), pass)) return NextResponse.next();
-  }
-  return new NextResponse("CEO login required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="Streamfeet CEO", charset="UTF-8"' } });
-}
-
-/** Compare without stopping at the first wrong character. */
-function same(a: string, b: string) {
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
+export async function proxy(req: NextRequest) {
+  if (!ceoLoginConfigured() || req.nextUrl.pathname === "/ceo/login") return NextResponse.next();
+  if (await verifyCeoToken(req.cookies.get(CEO_COOKIE)?.value)) return NextResponse.next();
+  const url = req.nextUrl.clone();
+  url.pathname = "/ceo/login";
+  url.search = `?next=${encodeURIComponent(req.nextUrl.pathname)}`;
+  return NextResponse.redirect(url);
 }
 
 export const config = { matcher: ["/ceo", "/ceo/:path*"] };
