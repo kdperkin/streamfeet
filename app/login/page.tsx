@@ -26,6 +26,8 @@ export default function Login() {
     setMsg("");
     if (demo) return setMsg("Demo mode: accounts are off. You're browsing as a sample model.");
     if (!/^\S+@\S+\.\S+$/.test(email)) return setMsg("Enter a valid email");
+    const fix = emailTypo(email);
+    if (fix && mode !== "login") { setEmail(fix); return setMsg(`Did you mean ${fix}? We fixed it. Tap the button again.`); }
     const sb = supabaseBrowser();
     setBusy(true);
     try {
@@ -100,4 +102,18 @@ export default function Login() {
       {msg && <p style={{ textAlign: "center" }}>{msg}</p>}
     </div>
   );
+}
+
+/** Catches common email typos (gmail.con, gmial.com, yahoo.co) before an account is made with them. */
+function emailTypo(email: string): string | null {
+  const [user, domain] = email.trim().toLowerCase().split("@");
+  if (!user || !domain) return null;
+  const fixes: Record<string, string> = {
+    "gmail.con": "gmail.com", "gmail.co": "gmail.com", "gmail.cm": "gmail.com", "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "gmail.om": "gmail.com",
+    "yahoo.con": "yahoo.com", "yahoo.co": "yahoo.com", "yaho.com": "yahoo.com", "hotmail.con": "hotmail.com", "hotmial.com": "hotmail.com",
+    "icloud.con": "icloud.com", "iclod.com": "icloud.com", "outlook.con": "outlook.com", "aol.con": "aol.com",
+  };
+  if (fixes[domain]) return `${user}@${fixes[domain]}`;
+  if (domain.endsWith(".con")) return `${user}@${domain.slice(0, -4)}.com`;
+  return null;
 }
