@@ -4,6 +4,7 @@ import { getMe } from "@/lib/auth";
 import { isDemo } from "@/lib/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import { money } from "@/lib/types";
+import LiveAccess from "@/components/LiveAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ export default async function CreatorDashboard() {
     earn = { pending_cents: 3200, available_cents: 4480, in_payout_cents: 0, paid_cents: 12000 };
     rows = [{ source: "photo", amount_cents: 640, created_at: new Date().toISOString() }, { source: "gift", amount_cents: 400, created_at: new Date().toISOString() }];
     photos = [{ id: "p1", caption: "Beach day", status: "approved", price_cents: 800 }, { id: "p2", caption: "New set", status: "pending_review", price_cents: 1200 }];
-    lives = [{ id: "s1", title: "Sunday soles", status: "ready", started_at: new Date().toISOString(), likes_count: 312, gifts_cents: 4500 }];
+    lives = [{ id: "s1", title: "Sunday soles", status: "ready", started_at: new Date().toISOString(), likes_count: 312, gifts_cents: 4500, access: "paid", price_cents: 500 },
+      { id: "s2", title: "Pedicure day", status: "ready", started_at: new Date(Date.now() - 86400000).toISOString(), likes_count: 120, gifts_cents: 1200, access: "free", price_cents: null }];
     profile = { id_verification_status: "verified", content_consent_at: new Date().toISOString(), payout_method: "paxum" };
   } else {
     const sb = await supabaseServer();
@@ -35,7 +37,7 @@ export default async function CreatorDashboard() {
       sb.rpc("model_balance"),
       sb.from("earnings").select("source, amount_cents, created_at").eq("model_id", me.id).gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
       sb.from("photos").select("id, caption, status, price_cents").eq("model_id", me.id).order("created_at", { ascending: false }).limit(30),
-      sb.from("streams").select("id, title, status, started_at, likes_count, gifts_cents").eq("model_id", me.id).order("started_at", { ascending: false }).limit(3),
+      sb.from("streams").select("id, title, status, started_at, likes_count, gifts_cents, access, price_cents").eq("model_id", me.id).in("status", ["live", "processing", "ready"]).order("started_at", { ascending: false }).limit(3),
       sb.from("profiles").select("id_verification_status, content_consent_at, payout_method").eq("id", me.id).maybeSingle(),
     ]);
     earn = (Array.isArray(e.data) ? e.data[0] : e.data) ?? earn;
@@ -81,7 +83,7 @@ export default async function CreatorDashboard() {
 
       <div className="row" style={{ gap: 8, marginBottom: 12 }}>
         <Link href="/live/go" className="cta full" style={{ marginTop: 0, background: "var(--live)" }}>🔴 Go live</Link>
-        <Link href="/upload" className="cta ghost full" style={{ marginTop: 0 }}>📸 Upload photo</Link>
+        <Link href="/upload" className="cta ghost full" style={{ marginTop: 0 }}>📸 Post photo / video</Link>
       </div>
 
       <div className="card">
@@ -107,12 +109,15 @@ export default async function CreatorDashboard() {
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>My 3 most recent lives</h2>
-        <p className="muted">Replays stay on your profile for 7 days, then delete themselves.</p>
+        <p className="muted">Your 3 newest lives stay on your profile. Make each one free, or lock it and set a price.</p>
         {lives.map((l) => (
-          <Link key={l.id} href={`/live/${l.id}`} className="row" style={{ padding: "6px 0" }}>
-            <span>{l.status === "live" ? "🔴 " : ""}{l.title || "Untitled"} · {day(l.started_at)}</span>
-            <span className="muted">{l.likes_count} likes · {money(l.gifts_cents ?? 0)}</span>
-          </Link>
+          <div key={l.id} style={{ padding: "8px 0", borderTop: "1px solid var(--line)" }}>
+            <div className="row">
+              <span>{l.status === "live" ? "🔴 " : ""}{l.title || "Untitled"} · {day(l.started_at)}</span>
+              <span className="muted">{l.likes_count} likes · {money(l.gifts_cents ?? 0)}</span>
+            </div>
+            <LiveAccess id={l.id} access={l.access ?? "free"} priceCents={l.price_cents} />
+          </div>
         ))}
         {lives.length === 0 && <p className="muted">No lives yet.</p>}
       </div>
