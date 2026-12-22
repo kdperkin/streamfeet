@@ -3,7 +3,7 @@
 // of the text the creator saw, so older signatures stay provable after the form changes.
 // Have a lawyer review this text before launch.
 
-export const CONSENT_VERSION = "2026-12-07.v2";
+export const CONSENT_VERSION = "2026-12-12.v3"; // v3: free will / anti-trafficking, synthetic media, withdrawal, own-name payouts, law enforcement
 
 export type ConsentItem = { key: string; label: string };
 export type ConsentSection = { title: string; intro: string; items: ConsentItem[] };
@@ -21,19 +21,24 @@ export const CONSENT_SECTIONS: ConsentSection[] = [
     items: [
       { key: "adult", label: "I am at least 18 years old and the age of majority where I live." },
       { key: "idCheck", label: "I will verify my identity with a government ID and a selfie, and I agree that my ID check is kept on record." },
+      { key: "freeWill", label: "I create content of my own free will. No one forces me, controls my account, or takes my earnings, and I can stop at any time." },
+      { key: "oneAccount", label: "This account is only for me. I will not share my login or let anyone else post, go live or chat as me." },
     ],
   },
   {
     title: "2. Content guidelines",
     intro:
-      "Everything you post must follow the Community Guidelines: you appear only as yourself, every person shown is a verified adult " +
+      "Everything you post must follow the Community Guidelines (see Policies at /legal): you appear only as yourself, every person shown is a verified adult " +
       "who agreed to it, no stolen or AI-faked content of real people, nothing illegal, and no harassment of fans or other creators.",
     items: [
       { key: "owner", label: "I own all rights to every photo and live I post, and I let Streamfeet host, show and sell it for me." },
       { key: "onlyMe", label: "Only I appear in my content, unless the other person is also a verified Streamfeet creator who agreed to it." },
       { key: "noMinors", label: "I understand that content involving a minor, or anyone who did not consent, gets my account banned and reported to the authorities." },
       { key: "guidelines", label: "I have read and will follow the Community Guidelines. Streamfeet may review, remove or refuse any content, and suspend my account if I break them." },
+      { key: "noSynthetic", label: "I will not post deepfakes or AI-generated or AI-altered images of any real person, including other people's likeness. Any AI or edited content must follow the Community Guidelines and be disclosed." },
       { key: "recording", label: "I agree that my lives are recorded and kept on my profile for 7 days, then deleted." },
+      { key: "withdraw", label: "I can delete my content at any time. I understand Streamfeet keeps my signed agreement and ID records as required by law even after I delete content or close my account." },
+      { key: "lawEnforcement", label: "I understand Streamfeet may report illegal activity and share my records with law enforcement or payment processors when the law requires it or someone is at risk." },
     ],
   },
   {
@@ -44,6 +49,7 @@ export const CONSENT_SECTIONS: ConsentSection[] = [
       { key: "payout", label: "Earnings are held for 7 days before I can withdraw them. The minimum withdrawal is $20, sent to the payout method I choose." },
       { key: "chargebacks", label: "Refunds and chargebacks on my sales may be taken back from my earnings." },
       { key: "onPlatform", label: "I will only take payment from fans through Streamfeet, never outside the app." },
+      { key: "ownPayout", label: "My payout account is in my own legal name. Streamfeet will not pay a manager, agency or anyone else, and may hold payouts to check for fraud or money laundering." },
       { key: "taxes", label: "I am an independent creator, not an employee. I am responsible for my own taxes and will provide tax forms if asked." },
     ],
   },

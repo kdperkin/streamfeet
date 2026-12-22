@@ -68,6 +68,7 @@ export default function Onboarding() {
             <div className="row"><h2 style={{ margin: 0 }}>2. Creator agreement</h2><span className="status">{signed ? "Ready to sign ✓" : "Required"}</span></div>
             <p className="muted"><b>{CONSENT_TITLE}</b> · version {CONSENT_VERSION}</p>
             <p className="muted">{CONSENT_INTRO}</p>
+            <p className="muted">Read first: <Link href="/legal/content-moderation" target="_blank">Community Guidelines</Link> · <Link href="/legal/creator-verification-and-consent" target="_blank">ID verification and consent</Link> · <Link href="/legal/anti-trafficking" target="_blank">Anti-trafficking</Link> · <Link href="/legal/refunds-and-chargebacks" target="_blank">Refunds and chargebacks</Link></p>
             {CONSENT_SECTIONS.map((sec) => (
               <div key={sec.title} style={{ marginTop: 10 }}>
                 <h3 style={{ margin: "6px 0" }}>{sec.title}</h3>

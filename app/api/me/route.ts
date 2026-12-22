@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDemo } from "@/lib/config";
+import { CONSENT_VERSION } from "@/lib/consent";
 import { supabaseServer } from "@/lib/supabase/server";
 
 /** Everything the settings page needs about the signed-in user. */
@@ -25,7 +26,7 @@ export async function GET() {
     : { data: [] };
   return NextResponse.json({
     email: user.email, handle: p.handle, displayName: p.display_name, bio: p.bio, avatarUrl: p.avatar_url, role: p.role,
-    idStatus: p.id_verification_status, consented: !!p.content_consent_at,
+    idStatus: p.id_verification_status, consented: !!p.content_consent_at, consentCurrent: p.consent_version === CONSENT_VERSION,
     payoutMethod: p.payouts_enabled ? p.payout_method : null, payoutDestination: p.payout_destination, photos: photos ?? [],
   });
 }

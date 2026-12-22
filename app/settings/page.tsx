@@ -7,7 +7,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 type Photo = { id: string; caption: string; price_cents: number; status: string; likes_count: number };
 type Me = {
   error?: string; needsOnboarding?: boolean; demo?: boolean; email: string; handle: string; displayName: string; bio: string;
-  avatarUrl: string | null; role: string; idStatus: string; consented: boolean;
+  avatarUrl: string | null; role: string; idStatus: string; consented: boolean; consentCurrent?: boolean;
   payoutMethod: string | null; payoutDestination: string | null; photos: Photo[];
 };
 const ID_LABEL: Record<string, [string, boolean]> = {
@@ -129,6 +129,9 @@ export default function Settings() {
               <span className={`status${me.consented ? " ok" : ""}`}>{me.consented ? "Signed ✓" : "Not signed"}</span></div>
             {!idOk && me.idStatus !== "pending" && <button className="cta" onClick={verifyId}>{me.idStatus === "rejected" ? "See why and retry" : "Verify my ID"}</button>}
             {!me.consented && <Link href="/onboarding" className="cta ghost">Sign agreement</Link>}
+            {me.consented && me.consentCurrent === false && (
+              <p className="muted">The creator agreement was updated. <Link href="/onboarding">Review and sign the new version</Link>.</p>
+            )}
             {msg.id && <p className="muted">{msg.id}</p>}
           </div>
 
@@ -163,6 +166,7 @@ export default function Settings() {
           <button className="cta ghost" style={{ marginTop: 0, whiteSpace: "nowrap" }} onClick={changePw}>Change</button>
         </div>
         {msg.acct && <p className="muted">{msg.acct}</p>}
+        <Link href="/legal" className="list-btn">Policies and guidelines</Link>
         <button className="list-btn" style={{ color: "var(--live)" }} onClick={signOut}>Log out</button>
       </div>
     </div>
