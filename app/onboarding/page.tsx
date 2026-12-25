@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import PayoutAccount from "@/components/PayoutAccount";
-import { safeNext } from "@/lib/signin";
+import { safeNext } from "@/lib/safe-next";
 import { toHandle } from "@/lib/handle";
 import { CONSENT_INTRO, CONSENT_KEYS, CONSENT_SECTIONS, CONSENT_TITLE, CONSENT_VERSION } from "@/lib/consent";
 import { CONSENT_AGREE_LABEL } from "@/lib/consent";
@@ -26,7 +26,10 @@ export default function Onboarding() {
   const [saved, setSaved] = useState(false);
   const toggle = (k: string) => setC({ ...c, [k]: !c[k] });
   const post = (url: string, body?: unknown) =>
-    fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }).then((r) => r.json());
+    fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }).then((r) => {
+      if (r.status === 401) location.href = "/login?notice=setup"; // signed out while filling this in
+      return r.json();
+    });
 
   const save = async () => {
     setMsg("");

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BecomeCreator } from "@/components/CreatorOnly";
 import GoLive from "@/components/GoLive";
 import { getMe } from "@/lib/auth";
 import { isDemo, liveEnabled } from "@/lib/config";
@@ -12,8 +13,9 @@ export default async function GoLivePage() {
   if (!me) {
     // Signed in but never finished the profile step: send them there instead of back to login.
     if (!isDemo && (await (await supabaseServer()).auth.getUser()).data.user) redirect("/onboarding");
-    redirect("/login");
+    redirect("/login?next=/live/go");
   }
+  if (me.role === "buyer") return <BecomeCreator />;
   // Real site without LiveKit keys: say so, instead of faking a live with a pretend audience.
   if (!isDemo && !liveEnabled && me.canPublish) {
     return (

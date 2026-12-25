@@ -11,5 +11,5 @@ export default async function Profile({ params }: { params: Promise<{ handle: st
   const p = await getProfile(handle);
   if (!p) notFound();
   const me = await getMe().catch(() => null);
-  return <ProfileView {...p} demo={isDemo} isMe={me?.id === p.model.id} />;
+  return <ProfileView {...p} demo={isDemo} isMe={me?.id === p.model.id} isFan={me?.role === "buyer"} />;
 }

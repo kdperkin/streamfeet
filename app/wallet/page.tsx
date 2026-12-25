@@ -23,6 +23,7 @@ export default function Wallet() {
   const [via, setVia] = useState<Provider | null>(null);
   const pay = usePayMethods();
   const options = topupProviders(pay);
+  const off = !pay.demo && !options.length;
   const provider = via ?? options[0] ?? "ccbill";
   const load = () => fetch("/api/wallet").then((r) => { if (r.status === 401) { signInToBuy(); return null; } return r.json(); }).then((j) => j && setW(j));
   useEffect(() => {
@@ -92,12 +93,13 @@ export default function Wallet() {
       <div className="card">
         <h2>{e ? "Spending balance" : "My balance"}</h2>
         <div style={{ fontSize: 36, fontWeight: 900, margin: "4px 0" }}>{money(w.balanceCents)}</div>
-        <p className="muted" style={{ marginTop: 0 }}>Use it to send gifts during lives. Paid securely through {PROVIDER_NAME[provider]}.</p>
+        <p className="muted" style={{ marginTop: 0 }}>Use it to send gifts during lives.{off ? "" : ` Paid securely through ${PROVIDER_NAME[provider]}.`}</p>
         <PayPicker options={options} value={provider} onPick={setVia} />
         {provider === "crypto" && <p className="muted">Pay with Bitcoin, USDC and more. Send the exact amount shown, or your coins can be delayed.</p>}
         <div className="topups">
-          {TOPUPS.map((c) => <button key={c} className="cta ghost" onClick={() => topup(c)}>+{money(c)}</button>)}
+          {TOPUPS.map((c) => <button key={c} className="cta ghost" disabled={off} onClick={() => topup(c)}>+{money(c)}</button>)}
         </div>
+        {off && <p className="muted">Loading coins opens once payments are switched on.</p>}
         {w.txns.length > 0 && <h2 style={{ marginTop: 16 }}>History</h2>}
         {w.txns.map((t, i) => (
           <div key={i} className="txn"><span>{t.note}<br /><span className="muted">{day(t.created_at)}</span></span>

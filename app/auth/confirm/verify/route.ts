@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { afterLogin } from "@/lib/safe-next";
 import { supabaseServer } from "@/lib/supabase/server";
 
 const TYPES: EmailOtpType[] = ["signup", "email", "magiclink", "recovery", "invite", "email_change"];
@@ -21,5 +22,5 @@ export async function POST(req: Request) {
   // Only same-site paths
   if (next.startsWith("/") && !next.startsWith("//")) return go(next);
   const { data: p } = await sb.from("profiles").select("id").eq("id", data.user.id).maybeSingle();
-  return go(p ? "/" : "/onboarding");
+  return go(afterLogin(!!p, null));
 }
