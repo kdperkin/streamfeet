@@ -23,6 +23,19 @@ export function ccbillCheckoutUrl(priceCents: number, pass: Record<string, strin
   return `https://api.ccbill.com/wap-frontflex/flexforms/${process.env.CCBILL_FLEXFORM_ID}?${q}`;
 }
 
+/** Monthly subscription link (Creator Pro). CCBill re-bills every 30 days until cancelled (99 = no end). */
+export function ccbillSubscribeUrl(priceCents: number, pass: Record<string, string>) {
+  const price = (priceCents / 100).toFixed(2), period = "30", rebills = "99";
+  const digest = createHash("md5").update(`${price}${period}${price}${period}${rebills}${USD}${process.env.CCBILL_SALT}`).digest("hex");
+  const q = new URLSearchParams({
+    clientAccnum: process.env.CCBILL_ACCOUNT!, clientSubacc: process.env.CCBILL_SUBACCOUNT!,
+    initialPrice: price, initialPeriod: period, recurringPrice: price, recurringPeriod: period, numRebills: rebills,
+    currencyCode: USD, formDigest: digest,
+  });
+  for (const [k, v] of Object.entries(pass)) q.set(`X-${k}`, v);
+  return `https://api.ccbill.com/wap-frontflex/flexforms/${process.env.CCBILL_FLEXFORM_ID}?${q}`;
+}
+
 /** CCBill documents IP allowlisting (no signature) for webhooks. */
 const RANGES = ["64.38.212.", "64.38.215.", "64.38.240.", "64.38.241."];
 export function fromCcbill(req: Request) {

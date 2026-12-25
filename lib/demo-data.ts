@@ -100,3 +100,7 @@ export function demoConsents() {
     { ...base, id: "cs1", user_id: "m1", handle: "rosiesoles", signature_name: "Rosie Mockup", signed_at: d(21), ip_address: "192.0.2.55", user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" },
   ];
 }
+
+/** Creator plan shown in demo mode (no keys). */
+export const DEMO_PLAN: import("./types").CreatorPlan = { pro: false, posts: 17, bytes: 212_000_000, maxPosts: 20, maxBytes: 250_000_000,
+  proPriceCents: 499, proMaxPosts: null, proMaxBytes: 5_000_000_000, provider: null, status: null, periodEnd: null };

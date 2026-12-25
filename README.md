@@ -141,6 +141,16 @@ Copy `.env.example` to `.env.local` and fill in. All of these have free tiers to
 
 Make yourself an admin: in Supabase SQL editor, `update profiles set role = 'admin' where handle = 'yourhandle';`
 
+## Creator Pro (more posts and storage)
+
+Creators get a free amount of posts and storage. To add more they subscribe to **Creator Pro**, billed monthly by CCBill or PayPal. Page: `/creator-pro`. Run `supabase/migrations/0011_creator_pro.sql` (after 0010).
+
+- Limits and price are rows in the `creator_plans` table. To change the price: `update creator_plans set price_cents = 1499 where id = 'pro';` New subscribers pay the new price; existing ones keep theirs.
+- The database enforces the limits, so they can't be skipped. When Pro ends nothing is deleted; the creator just can't add posts while over the free limits.
+- Deleting a post frees its space, unless a fan bought it or it was reported.
+- CCBill: turn on the webhooks `RenewalSuccess`, `Cancellation`, `Expiration`, and allow 30-day recurring pricing on the FlexForm.
+- PayPal: add the webhook events `BILLING.SUBSCRIPTION.ACTIVATED`, `.CANCELLED`, `.SUSPENDED`, `.EXPIRED` and `PAYMENT.SALE.COMPLETED`, `.REFUNDED`, `.REVERSED`. The PayPal plan is created by itself on the first checkout.
+
 ## PayPal setup
 
 PayPal runs next to CCBill and writes to the same ledger (refs are stored as `paypal:<capture id>`). Fans are sent to PayPal, and when they approve, the server captures the payment, checks the amount PayPal reports, then credits the wallet / unlocks the photo / grants the ticket. Refunds and reversals take it back, like CCBill chargebacks.
@@ -194,7 +204,7 @@ app/                    pages + API routes (Next.js App Router)
   api/messages, tickets, me, profile, auth/signout, report, block, like, gifts, photos, onboarding, verify-id (Veriff), payout-details, replay, admin
 components/             UI pieces (Feed, LiveRoom, GoLive, GiftSheet, ReportSheet…)
 lib/                    consent.ts (agreement text + version), config, data access, demo data, LiveKit/CCBill/PayPal/Supabase helpers, fulfill.ts (grants purchases for every processor), moderation hooks
-supabase/migrations/    0001 schema + security + 7-day replay expiry, 0002 wallet + withdrawals, 0003 avatars, 0004 manual ID review, 0005 messages + paid lives, 0006 creator agreements + uploaded consent PDFs, 0007 AI characters + IP agreements, 0008 server-only functions, 0009 PayPal
+supabase/migrations/    0001 schema + security + 7-day replay expiry, 0002 wallet + withdrawals, 0003 avatars, 0004 manual ID review, 0005 messages + paid lives, 0006 creator agreements + uploaded consent PDFs, 0007 AI characters + IP agreements, 0008 server-only functions, 0009 PayPal, 0010 videos + free posts, 0011 Creator Pro
 docs/screenshots/       what the demo looks like
 demo-site/              single-file clickable demo (published as the link above)
 ```

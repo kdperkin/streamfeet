@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { fulfillPhoto, fulfillTicket, fulfillTopup, reverseSale } from "@/lib/fulfill";
+import { endRenewals, renewCcbillPro, revokePro, startCcbillPro } from "@/lib/creator-pro";
 import { fromCcbill } from "@/lib/payments";
 
 /**
  * CCBill Admin → Account Info → Webhooks → https://YOUR-SITE/api/ccbill/webhook  (JSON or form-encoded)
  * Handles NewSaleSuccess (photo purchase / coin top-up / live ticket) and Refund/Chargeback/Void (revokes).
+ * Creator Pro also uses RenewalSuccess, Cancellation and Expiration.
  * Granting + revoking is shared with PayPal in lib/fulfill.ts.
  */
 export async function POST(req: Request) {
@@ -20,7 +22,13 @@ export async function POST(req: Request) {
     if (x("kind") === "photo") await fulfillPhoto(x("user_id"), x("photo_id"), txn);
     if (x("kind") === "ticket") await fulfillTicket(x("stream_id"), x("user_id"), txn, "ccbill");
     if (x("kind") === "topup") await fulfillTopup(x("user_id"), Number(x("cents")), txn);
+    if (x("kind") === "pro") await startCcbillPro(x("user_id"), body);
   }
-  if (event === "Refund" || event === "Chargeback" || event === "Void") await reverseSale(txn);
+  if (event === "RenewalSuccess") await renewCcbillPro(body);
+  if ((event === "Cancellation" || event === "Expiration") && body.subscriptionId) await endRenewals("ccbill", body.subscriptionId);
+  if (event === "Refund" || event === "Chargeback" || event === "Void") {
+    await reverseSale(txn);
+    if (body.subscriptionId) await revokePro("ccbill", body.subscriptionId);
+  }
   return NextResponse.json({ ok: true });
 }

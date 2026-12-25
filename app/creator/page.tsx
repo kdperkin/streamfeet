@@ -2,9 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { isDemo } from "@/lib/config";
+import { DEMO_PLAN } from "@/lib/demo-data";
 import { supabaseServer } from "@/lib/supabase/server";
-import { money } from "@/lib/types";
+import { money, type CreatorPlan } from "@/lib/types";
 import LiveAccess from "@/components/LiveAccess";
+import StorageMeter from "@/components/StorageMeter";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +24,10 @@ export default async function CreatorDashboard() {
   if (me.role === "buyer") redirect("/dashboard");
 
   let earn: Earn = { pending_cents: 0, available_cents: 0, in_payout_cents: 0, paid_cents: 0 };
+  let plan: CreatorPlan | null = null;
   let rows: any[] = [], photos: any[] = [], lives: any[] = [], profile: any = {};
   if (isDemo) {
+    plan = DEMO_PLAN;
     earn = { pending_cents: 3200, available_cents: 4480, in_payout_cents: 0, paid_cents: 12000 };
     rows = [{ source: "photo", amount_cents: 640, created_at: new Date().toISOString() }, { source: "gift", amount_cents: 400, created_at: new Date().toISOString() }];
     photos = [{ id: "p1", caption: "Beach day", status: "approved", price_cents: 800 }, { id: "p2", caption: "New set", status: "pending_review", price_cents: 1200 }];
@@ -33,13 +37,15 @@ export default async function CreatorDashboard() {
   } else {
     const sb = await supabaseServer();
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
-    const [e, r, ph, lv, p] = await Promise.all([
+    const [e, r, ph, lv, p, pl] = await Promise.all([
       sb.rpc("model_balance"),
       sb.from("earnings").select("source, amount_cents, created_at").eq("model_id", me.id).gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
       sb.from("photos").select("id, caption, status, price_cents").eq("model_id", me.id).order("created_at", { ascending: false }).limit(30),
       sb.from("streams").select("id, title, status, started_at, likes_count, gifts_cents, access, price_cents").eq("model_id", me.id).in("status", ["live", "processing", "ready"]).order("started_at", { ascending: false }).limit(3),
       sb.from("profiles").select("id_verification_status, content_consent_at, payout_method").eq("id", me.id).maybeSingle(),
+      sb.rpc("my_creator_plan"),
     ]);
+    plan = pl.data ?? null;
     earn = (Array.isArray(e.data) ? e.data[0] : e.data) ?? earn;
     rows = r.data ?? []; photos = ph.data ?? []; lives = lv.data ?? []; profile = p.data ?? {};
   }
@@ -96,6 +102,15 @@ export default async function CreatorDashboard() {
         {bySource.map(([s, c]) => <div className="row" key={s} style={{ marginTop: 8 }}><span>{SOURCE[s] ?? s}</span><b>{money(c as number)}</b></div>)}
         {bySource.length === 0 && <p className="muted">No earnings in the last 30 days yet. Post photos and go live to start earning. You keep 80%.</p>}
       </div>
+
+      {plan && (
+        <div className="card">
+          <div className="row"><h2 style={{ margin: 0 }}>{plan.pro ? "Creator Pro" : "Free plan"}</h2>
+            <Link href="/creator-pro" className="muted">{plan.pro ? "Manage" : "See Creator Pro"}</Link></div>
+          <StorageMeter plan={plan} />
+          {!plan.pro && <Link href="/creator-pro" className="cta full">Get more storage</Link>}
+        </div>
+      )}
 
       <div className="card">
         <div className="row"><h2 style={{ margin: 0 }}>My photos</h2><Link href="/settings" className="muted">Manage</Link></div>

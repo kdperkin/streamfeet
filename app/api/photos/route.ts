@@ -27,6 +27,13 @@ export async function POST(req: Request) {
   const sb = await supabaseServer();
   const { error } = await sb.from("photos").insert({ id, model_id: me.id, storage_path: `${me.id}/${id}.${ext}`,
     preview_path: `${me.id}/${id}.jpg`, caption, price_cents: price, media_type: mediaType, status: "pending_review" });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    // Not saved: remove the uploaded files so they don't use up the creator's storage.
+    await Promise.all([sb.storage.from("photos").remove([`${me.id}/${id}.${ext}`]), sb.storage.from("previews").remove([`${me.id}/${id}.jpg`])]);
+    if (error.message.includes("plan_full")) return NextResponse.json({ planFull: true, error: error.message.includes("posts")
+      ? "You've used all the posts in your plan. Get Creator Pro to add more, or delete an old post."
+      : "This file doesn't fit in your storage. Get Creator Pro for more space, or delete an old post." }, { status: 402 });
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
   return NextResponse.json({ ok: true, status: "pending_review" });
 }

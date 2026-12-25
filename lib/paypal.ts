@@ -112,3 +112,63 @@ export async function verifyPayPalWebhook(req: Request, event: unknown) {
 
 /** Prefix keeps PayPal ids apart from CCBill ids in the shared ledger. */
 export const paypalRef = (captureId: string) => `paypal:${captureId}`;
+
+// ---------- Creator Pro subscriptions (Subscriptions v1) ----------
+//   https://developer.paypal.com/api/subscriptions/v1
+
+/** Creates the product + monthly plan PayPal needs before anyone can subscribe. Returns the plan id. */
+export async function createPayPalPlan(cents: number): Promise<string> {
+  const product = await pp("/v1/catalogs/products", { method: "POST", idem: `creator-pro-product-${paypalMode()}`,
+    body: JSON.stringify({ name: "Streamfeet Creator Pro", type: "SERVICE", description: "More posts and storage for creators" }) });
+  if (!product.ok || !product.body?.id) throw new Error(`PayPal product failed (${product.status})`);
+  const plan = await pp("/v1/billing/plans", { method: "POST", idem: `creator-pro-plan-${paypalMode()}-${cents}`, body: JSON.stringify({
+    product_id: product.body.id, name: "Creator Pro monthly", status: "ACTIVE",
+    billing_cycles: [{ frequency: { interval_unit: "MONTH", interval_count: 1 }, tenure_type: "REGULAR", sequence: 1, total_cycles: 0,
+      pricing_scheme: { fixed_price: { currency_code: "USD", value: (cents / 100).toFixed(2) } } }],
+    payment_preferences: { auto_bill_outstanding: false, payment_failure_threshold: 1 },
+  }) });
+  if (!plan.ok || !plan.body?.id) throw new Error(`PayPal plan failed (${plan.status})`);
+  return plan.body.id;
+}
+
+/** Starts a subscription and returns the PayPal approval URL. */
+export async function createPayPalSubscription(planId: string, userId: string, cents: number): Promise<string> {
+  const site = config.siteUrl.replace(/\/$/, "");
+  const { ok, status, body } = await pp("/v1/billing/subscriptions", { method: "POST", idem: crypto.randomUUID(), body: JSON.stringify({
+    plan_id: planId, custom_id: `pro|${userId}|${cents}`,
+    application_context: { brand_name: "Streamfeet", shipping_preference: "NO_SHIPPING", user_action: "SUBSCRIBE_NOW",
+      payment_method: { payer_selected: "PAYPAL", payee_preferred: "IMMEDIATE_PAYMENT_REQUIRED" },
+      return_url: `${site}/api/creator-pro/return`, cancel_url: `${site}/creator-pro?paypal=cancelled` },
+  }) });
+  const url = body?.links?.find((l: any) => l.rel === "approve")?.href;
+  if (!ok || !url) throw new Error(`PayPal subscription failed (${status})`);
+  return url;
+}
+
+const subId = (id: string) => /^I-[A-Z0-9]{5,30}$/i.test(id);
+
+export async function getPayPalSubscription(id: string) {
+  if (!subId(id)) return null;
+  const { ok, status, body } = await pp(`/v1/billing/subscriptions/${id}`, { method: "GET" });
+  if (status === 404) return null;
+  if (!ok) throw new Error(`PayPal subscription lookup failed (${status})`);
+  const [kind, userId, cents] = String(body.custom_id ?? "").split("|");
+  const next = body.billing_info?.next_billing_time;
+  return { status: String(body.status), userId: kind === "pro" ? userId : null, cents: Number(cents) || 0, nextBilling: next ? new Date(next) : null };
+}
+
+/** True once PayPal will not bill again. */
+export async function cancelPayPalSubscription(id: string): Promise<boolean> {
+  if (!subId(id)) return false;
+  const { ok } = await pp(`/v1/billing/subscriptions/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason: "Cancelled in Streamfeet" }) });
+  if (ok) return true;
+  const now = await getPayPalSubscription(id);
+  return !!now && ["CANCELLED", "EXPIRED"].includes(now.status);
+}
+
+/** Which subscription a refunded monthly payment belonged to. */
+export async function subscriptionOfSale(saleId: string): Promise<string | null> {
+  if (!/^[A-Z0-9]{5,40}$/i.test(saleId)) return null;
+  const { ok, body } = await pp(`/v1/payments/sale/${saleId}`, { method: "GET" });
+  return ok ? body.billing_agreement_id ?? null : null;
+}

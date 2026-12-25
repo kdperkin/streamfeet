@@ -37,6 +37,14 @@ export type Stream = {
   replayUrl?: string;
 };
 
+/** A creator's plan and usage, from my_creator_plan() in migration 0011. */
+export type CreatorPlan = {
+  pro: boolean; posts: number; bytes: number;
+  maxPosts: number | null; maxBytes: number;              // null = no limit
+  proPriceCents: number; proMaxPosts: number | null; proMaxBytes: number;
+  provider: "ccbill" | "paypal" | null; status: "active" | "cancelled" | "revoked" | null; periodEnd: string | null;
+};
+
 export type FeedItem =
   | { kind: "photo"; photo: Photo; model: Model }
   | { kind: "live"; stream: Stream; model: Model };
