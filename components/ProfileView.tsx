@@ -74,7 +74,7 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe, 
       )}
       {tab === "replays" && (
         <>
-          <p className="muted" style={{ margin: "10px 0" }}>The creator's 3 most recent lives. Some are free, some are locked.</p>
+          <p className="muted" style={{ margin: "10px 0" }}>The creator's saved lives. Some are free, some are locked.</p>
           <div className="grid">
             {replays.map((s) => (
               <button key={s.id} className="tile" style={{ background: artBg(s.hue) }}

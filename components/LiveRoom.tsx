@@ -4,14 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
 import type { Model, Stream } from "@/lib/types";
 import { money, type Gift } from "@/lib/types";
-import { dec, enc, parseRoomState, type RoomState } from "@/lib/live-events";
+import { dec, EMPTY_ROOM, enc, parseRoomState, type RoomState } from "@/lib/live-events";
 import { BIG_GIFT_CENTS } from "@/lib/types";
 import { artBg, Avatar } from "./Art";
 import GiftIcon, { GiftBox } from "./GiftIcon";
 import FollowButton from "./FollowButton";
+import GiftGoal from "./GiftGoal";
 import GiftSheet from "./GiftSheet";
 import { CommentBox, LiveChat, useLiveChat, type ChatLine } from "./LiveChat";
 import ReportSheet from "./ReportSheet";
+import ScreenGuard, { ScreenshotNotice } from "./ScreenGuard";
+import { send } from "./SettingsUI";
 import { GiftersSheet, TopGifters, useTopGifters } from "./TopGifters";
 import { useLiveFx } from "./useLiveFx";
 import { usePayMethods } from "@/lib/usePayMethods";
@@ -40,13 +43,16 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true, follow
   const batch = useRef(0);
   const [err, setErr] = useState("");
   const [meId, setMeId] = useState("");
-  const [state, setState] = useState<RoomState>({ commentsOff: false, muted: [] });
+  const [state, setState] = useState<RoomState>(EMPTY_ROOM);
+  const [myHandle, setMyHandle] = useState(demo ? "demo_fan" : ""); // on the video as a watermark
+  const [notice, setNotice] = useState(true);
+  const [reporting, setReporting] = useState(false);
   const [picked, setPicked] = useState<ChatLine | null>(null); // whose comment was tapped
   const [ranking, setRanking] = useState(false);
   const [combo, setCombo] = useState<{ gift: Gift; n: number } | null>(null);
   const comboTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { lines, say } = useLiveChat();
-  const { list: gifters, load: loadGifters, add: addGifter } = useTopGifters(unlocked ? stream.id : "");
+  const { list: gifters, counts, load: loadGifters, add: addGifter } = useTopGifters(unlocked ? stream.id : "");
   const { heart, toast, gift, layer } = useLiveFx();
 
   useEffect(() => {
@@ -100,7 +106,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true, follow
         await room.connect(j.url, j.token);
       } catch { setErr("Couldn't connect. Check your signal and try again."); return; }
       setViewers(room.remoteParticipants.size);
-      setMeId(room.localParticipant.identity);
+      setMeId(room.localParticipant.identity); setMyHandle(room.localParticipant.name ?? "");
       setState(parseRoomState(room.metadata));
       // The creator may already be publishing when we join
       room.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => {
@@ -180,14 +186,22 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true, follow
       addGifter(meId || "me", "You", g.id);
     });
   };
-  const closed = state.commentsOff ? "Comments are off" : meId && state.muted.includes(meId) ? "The creator muted you" : undefined;
+  const mod = state.mods.includes(meId);
+  const canMute = mod && picked && picked.fromId !== model.id && !state.mods.includes(picked.fromId);
+  const mute = async (on: boolean) => {
+    const p = picked!; setPicked(null);
+    const j = await send(`/api/streams/${stream.id}/controls`, { action: "mute", on, userId: p.fromId });
+    toast(j.error ?? (on ? `${p.from} is muted` : `${p.from} can comment again`));
+  };
+  const closed = mod ? undefined : state.commentsOff ? "Comments are off" : meId && state.muted.includes(meId) ? "You are muted" : state.followersOnly && canFollow ? "Follow to comment" : undefined;
 
   return (
-    <div className="slide" style={{ height: "calc(100dvh - var(--nav-h))" }} onClick={tap}>
+    <div className="slide no-copy" style={{ height: "calc(100dvh - var(--nav-h))" }} onClick={tap} onContextMenu={(e) => e.preventDefault()}>
       <div className="art" style={{ background: artBg(stream.hue) }}>
-        {demo ? <span>💅</span> : <video ref={videoRef} autoPlay playsInline />}
+        {demo ? <span>💅</span> : <video ref={videoRef} autoPlay playsInline disablePictureInPicture />}
       </div>
       <div className="shade" />
+      <ScreenGuard handle={myHandle} />
       <div className="live-top" onClick={(e) => e.stopPropagation()}>
         <Link href={`/u/${model.handle}`} className="who">
           <Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} live />
@@ -197,11 +211,12 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true, follow
         {canFollow && <FollowButton creatorId={model.id} following={false} small onChange={(on) => setCanFollow(!on)} />}
         <span className="live-pill">● LIVE</span><span className="pill">👁 {Math.max(viewers, 0)}</span>
         <TopGifters list={gifters} onOpen={() => { loadGifters(); setRanking(true); }} />
+        <GiftGoal state={state} counts={counts} />
         <button className="x" onClick={() => setReport(true)} aria-label="Report">⋯</button>
         <Link href="/" className="x" style={{ marginLeft: 4 }} aria-label="Close">✕</Link>
       </div>
       {layer}
-      <LiveChat lines={lines} hostId={model.id} meId={meId} onPick={setPicked} />
+      <LiveChat lines={lines} hostId={model.id} meId={meId} mods={state.mods} onPick={setPicked} />
       {(ended || err) && (
         <div className="sheet-bg" style={{ display: "grid", placeItems: "center", textAlign: "center" }}>
           <div><h2>{err || "Live has ended"}</h2>
@@ -210,17 +225,30 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true, follow
       )}
       <div className="live-bar" onClick={(e) => e.stopPropagation()}>
         <CommentBox streamId={stream.id} closed={closed} onError={toast} onSent={demo ? (text) => say({ from: "You", fromId: meId, text }) : undefined} />
-        <button className="round" onClick={() => setGifts(true)} aria-label="Send gift"><GiftBox /></button>
+        {!state.giftsOff && <button className="round" onClick={() => setGifts(true)} aria-label="Send gift"><GiftBox /></button>}
       </div>
-      {combo && !gifts && (
+      {combo && !gifts && !state.giftsOff && (
         <button className="combo" onClick={(e) => { e.stopPropagation(); sendGift(combo.gift); }} aria-label={`Send another ${combo.gift.name}, ${money(combo.gift.priceCents)}`}>
           <svg key={combo.n} viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="39" pathLength={100} /></svg>
           <GiftIcon gift={combo.gift} size={38} /><b>x{combo.n}</b><small>Send again {money(combo.gift.priceCents)}</small>
         </button>
       )}
       {ranking && <div onClick={(e) => e.stopPropagation()}><GiftersSheet list={gifters} onClose={() => setRanking(false)} /></div>}
-      {picked && <div onClick={(e) => e.stopPropagation()}><ReportSheet targetType="profile" targetId={picked.fromId} userId={picked.fromId} onClose={() => setPicked(null)} /></div>}
-      {gifts && <div onClick={(e) => e.stopPropagation()}><GiftSheet balanceCents={balance} onSend={sendGift} onClose={() => setGifts(false)} /></div>}
+      {picked && canMute && !reporting && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-bg clear" onClick={() => setPicked(null)} />
+          <div className="sheet" role="dialog" aria-label={`Manage ${picked.from}`}>
+            <h3>@{picked.from}</h3>
+            {state.muted.includes(picked.fromId)
+              ? <button className="list-btn" onClick={() => mute(false)}>Unmute</button>
+              : <button className="list-btn" onClick={() => mute(true)}>Mute for this live</button>}
+            <button className="list-btn" onClick={() => setReporting(true)}>Report</button>
+          </div>
+        </div>
+      )}
+      {picked && (!canMute || reporting) && <div onClick={(e) => e.stopPropagation()}><ReportSheet targetType="profile" targetId={picked.fromId} userId={picked.fromId} onClose={() => { setPicked(null); setReporting(false); }} /></div>}
+      {notice && !ended && !err && <ScreenshotNotice onClose={() => setNotice(false)} />}
+      {gifts && !state.giftsOff && <div onClick={(e) => e.stopPropagation()}><GiftSheet balanceCents={balance} onSend={sendGift} onClose={() => setGifts(false)} /></div>}
       {report && <div onClick={(e) => e.stopPropagation()}><ReportSheet targetType="stream" targetId={stream.id} userId={model.id} onClose={() => setReport(false)} /></div>}
       {demo && <div className="demo-flag">DEMO · balance {money(balance)}</div>}
     </div>

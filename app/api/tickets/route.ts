@@ -6,7 +6,7 @@ import { createPayPalOrder, paypalEnabled } from "@/lib/paypal";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 
 /**
- * Pay to join a paid live. Model keeps 80%. The ticket also unlocks that live's 7-day replay.
+ * Pay to join a paid live. Model keeps 80%. The ticket also unlocks that live's replay.
  * POST { streamId, method: "wallet" }  -> instant, from wallet balance
  * POST { streamId, method: "card" }    -> CCBill checkout URL; webhook grants the ticket
  * POST { streamId, method: "paypal" }  -> PayPal checkout URL; return/webhook grants the ticket

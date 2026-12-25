@@ -1,6 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { getMe } from "@/lib/auth";
 import { isDemo, liveEnabled, recordingEnabled } from "@/lib/config";
+import { applySettings, EMPTY_ROOM } from "@/lib/live-events";
+import { liveFromRow } from "@/lib/live-settings";
 import { createRoom, makeToken, startRecording, wsUrl } from "@/lib/livekit";
 import { moderateText } from "@/lib/moderation";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -34,14 +36,19 @@ export async function POST(req: Request) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     let token: string;
     try {
-      await createRoom(room);
+      // The creator's saved live settings. If they can't be read, the live starts with the defaults.
+      const [{ data: set }, { data: mods }] = await Promise.all([
+        db.from("live_settings").select("*").eq("user_id", me.id).maybeSingle(),
+        db.from("live_moderators").select("moderator_id").eq("creator_id", me.id),
+      ]);
+      await createRoom(room, { ...applySettings(EMPTY_ROOM, liveFromRow(set)), mods: (mods ?? []).map((m) => m.moderator_id) });
       token = await makeToken({ identity: me.id, name: me.handle, room, publish: true });
     } catch (e) {
       console.error("livekit start failed", e);
       await db.from("streams").update({ status: "expired", ended_at: new Date().toISOString() }).eq("id", stream.id);
       return NextResponse.json({ error: "Live service unavailable. Try again in a minute." }, { status: 502 });
     }
-    // Start the 7-day replay recording after the response is sent (only when a bucket is set up).
+    // Start the replay recording after the response is sent (only when a bucket is set up).
     if (recordingEnabled) {
       after(() => startRecording(room, stream.id)
         .then((egressId) => db.from("streams").update({ egress_id: egressId }).eq("id", stream.id))
@@ -59,6 +66,11 @@ export async function POST(req: Request) {
     // Paid live: viewer needs a ticket (bought from wallet or by card)
     const { data: allowed } = await db.rpc("has_stream_access", { p_stream: body.streamId, p_user: me.id });
     if (!allowed) return NextResponse.json({ needsTicket: true, error: "This is a paid live" }, { status: 402 });
+    // For the creator's stats: each person counts once per live
+    if (me.id !== s.model_id) after(async () => {
+      const { error } = await db.from("live_views").upsert({ stream_id: body.streamId, user_id: me.id }, { ignoreDuplicates: true });
+      if (error) console.error("live view", error.message);
+    });
     const token = await makeToken({ identity: me.id, name: me.handle, room: s.room_name, publish: false });
     return NextResponse.json({ token, url: wsUrl() });
   }

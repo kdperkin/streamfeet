@@ -12,7 +12,7 @@ export const config = {
 export const isDemo = !config.supabaseUrl || !config.supabaseAnonKey;
 /** Live streaming needs all three LiveKit values. Missing any one = demo camera preview. Server-only. */
 export const liveEnabled = !!(config.livekitUrl && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
-/** Recordings (7-day replays) only run once an S3-compatible bucket is set. Going live works without it. */
+/** Recordings (replays) only run once an S3-compatible bucket is set. Going live works without it. */
 export const recordingEnabled = !!(process.env.RECORDINGS_S3_ENDPOINT && process.env.RECORDINGS_S3_ACCESS_KEY && process.env.RECORDINGS_S3_SECRET);
 /** Mockup creators (lib/demo-data.ts) also show on the live site, after real posts. Set SHOW_MOCKUPS=off in Vercel to hide them. */
 export const showMockups = process.env.SHOW_MOCKUPS !== "off";

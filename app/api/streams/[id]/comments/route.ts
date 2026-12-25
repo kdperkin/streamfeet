@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getMe } from "@/lib/auth";
 import { isDemo, liveEnabled } from "@/lib/config";
 import { COMMENT_MAX } from "@/lib/live-events";
+import { hasBlockedWord } from "@/lib/live-settings";
 import { getRoomState, sendToRoom } from "@/lib/livekit";
 import { moderateText } from "@/lib/moderation";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -35,7 +36,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         getRoomState(s.room_name),
       ]);
       if (blocked || !allowed) return no("You can't comment on this live", 403);
-      if (state.commentsOff) return no("Comments are off", 403);
+      const mod = state.mods.includes(me.id);
+      if (state.commentsOff && !mod) return no("Comments are off", 403);
+      if (state.followersOnly && !mod) {
+        const { data: f } = await db.from("follows").select("creator_id").eq("follower_id", me.id).eq("creator_id", s.model_id).maybeSingle();
+        if (!f) return no("Only followers can comment. Tap Follow first.", 403);
+      }
+      const { data: set } = await db.from("live_settings").select("blocked_words").eq("user_id", s.model_id).maybeSingle();
+      if (hasBlockedWord(text, set?.blocked_words ?? [])) return no("The creator doesn't allow a word in that comment", 400);
       if (state.muted.includes(me.id)) return no("The creator muted you for this live", 403);
     }
     await sendToRoom(s.room_name, { t: "comment", id: randomUUID(), text, from: me.handle, fromId: me.id });

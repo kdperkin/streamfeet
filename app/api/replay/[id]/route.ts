@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isDemo } from "@/lib/config";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 
-/** Redirects to a 1-hour signed URL for one of the creator's 3 saved replays. ?check=1 only says if it's unlocked. */
+/** Redirects to a 1-hour signed URL for one of the creator's saved replays. ?check=1 only says if it's unlocked. */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (isDemo) return NextResponse.json({ error: "No video in demo mode" }, { status: 404 });

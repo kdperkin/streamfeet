@@ -15,7 +15,7 @@ export function useLiveChat() {
 }
 
 /** Comments over the video, newest at the bottom. Tap someone's comment to report them, or manage them as the creator. */
-export function LiveChat({ lines, hostId, meId, onPick }: { lines: ChatLine[]; hostId: string; meId: string; onPick: (l: ChatLine) => void }) {
+export function LiveChat({ lines, hostId, meId, mods = [], onPick }: { lines: ChatLine[]; hostId: string; meId: string; mods?: string[]; onPick: (l: ChatLine) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true); // don't yank someone back down while they read older comments
   useEffect(() => { if (atEnd.current && box.current) box.current.scrollTop = box.current.scrollHeight; }, [lines]);
@@ -23,7 +23,7 @@ export function LiveChat({ lines, hostId, meId, onPick }: { lines: ChatLine[]; h
     <div className="live-chat" ref={box} role="log" aria-label="Live comments"
       onScroll={(e) => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 30; }}>
       {lines.map((l) => {
-        const body = <><b>{l.from}</b>{l.fromId === hostId && <em>Creator</em>} {l.joined ? "joined" : l.text}</>;
+        const body = <><b>{l.from}</b>{l.fromId === hostId && <em>Creator</em>}{mods.includes(l.fromId) && <em>Mod</em>} {l.joined ? "joined" : l.text}</>;
         return l.joined || l.fromId === meId || l.fromId === hostId
           ? <p key={l.id} className={l.joined ? "joined" : undefined}>{body}</p>
           : <button key={l.id} onClick={(e) => { e.stopPropagation(); onPick(l); }}>{body}</button>;
