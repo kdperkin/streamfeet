@@ -84,8 +84,8 @@ export default function GoLive({ demo, recording, canPublish, handle }: { demo: 
     previewStream.current?.getTracks().forEach((t) => t.stop());
     const room = new Room({ adaptiveStream: true, dynacast: true });
     roomRef.current = room;
-    room.on(RoomEvent.ParticipantConnected, () => setViewers(room.numParticipants - 1));
-    room.on(RoomEvent.ParticipantDisconnected, () => setViewers(room.numParticipants - 1));
+    room.on(RoomEvent.ParticipantConnected, () => setViewers(room.remoteParticipants.size));
+    room.on(RoomEvent.ParticipantDisconnected, () => setViewers(room.remoteParticipants.size));
     room.on(RoomEvent.DataReceived, (payload) => {
       const e = dec(payload);
       if (e?.t === "like") { setLikes((n) => n + e.n); heart(); }

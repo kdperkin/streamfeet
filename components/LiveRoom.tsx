@@ -57,9 +57,9 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
         if (track.kind === Track.Kind.Video && videoRef.current) track.attach(videoRef.current);
         if (track.kind === Track.Kind.Audio) document.body.appendChild(track.attach());
       });
-      room.on(RoomEvent.ParticipantConnected, () => setViewers(room.numParticipants - 1));
+      room.on(RoomEvent.ParticipantConnected, () => setViewers(room.remoteParticipants.size));
       room.on(RoomEvent.ParticipantDisconnected, (p) => {
-        setViewers(room.numParticipants - 1);
+        setViewers(room.remoteParticipants.size);
         if (p.identity === model.id) setEnded(true);
       });
       room.on(RoomEvent.Disconnected, () => setEnded(true));
@@ -72,7 +72,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
       try {
         await room.connect(j.url, j.token);
       } catch { setErr("Couldn't connect. Check your signal and try again."); return; }
-      setViewers(room.numParticipants - 1);
+      setViewers(room.remoteParticipants.size);
       // The creator may already be publishing when we join
       room.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => {
         if (pub.track?.kind === Track.Kind.Video && videoRef.current) pub.track.attach(videoRef.current);
