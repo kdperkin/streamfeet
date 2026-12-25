@@ -15,14 +15,14 @@ export default function GiftSheet({ onSend, onClose, balanceCents }:
         <div className="gift-grid">
           {GIFTS.map((g) => (
             <button key={g.id} className={`gift${sel.id === g.id ? " sel" : ""}`} onClick={() => setSel(g)}>
-              <span className="e"><GiftIcon gift={g} /></span>{g.name}<b>{money(g.priceCents)}</b>
+              <span className="e"><GiftIcon gift={g} size={44} float={sel.id === g.id} /></span>{g.name}<b>{money(g.priceCents)}</b>
             </button>
           ))}
         </div>
         <div className="row" style={{ marginTop: 14 }}>
           <button className="muted" onClick={topup}>Balance {money(balanceCents)} · Top up ›</button>
           <button className="cta" style={{ marginTop: 0 }} disabled={balanceCents < sel.priceCents}
-            onClick={() => onSend(sel)}>Send {sel.emoji}</button>
+            onClick={() => onSend(sel)}>Send {sel.name}</button>
         </div>
       </div>
     </>

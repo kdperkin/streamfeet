@@ -25,7 +25,7 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
   const [likes, setLikes] = useState(0);
   const [viewers, setViewers] = useState(0);
   const [err, setErr] = useState("");
-  const { heart, toast, layer } = useLiveFx();
+  const { heart, toast, gift, layer } = useLiveFx();
 
   // Camera preview before going live
   useEffect(() => {
@@ -52,9 +52,9 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
   useEffect(() => {
     if (!demo || phase !== "live") return;
     const a = setInterval(() => { heart(); setLikes((n) => n + 1); }, 600);
-    const b = setInterval(() => { setViewers((v) => v + 1); toast(Math.random() > .6 ? "solemate sent 👠" : "archlover joined"); }, 3000);
+    const b = setInterval(() => { setViewers((v) => v + 1); if (Math.random() > .6) gift("solemate", "heels"); else toast("archlover joined"); }, 3000);
     return () => { clearInterval(a); clearInterval(b); };
-  }, [demo, phase, heart, toast]);
+  }, [demo, phase, heart, toast, gift]);
 
   const goLive = async () => {
     setErr(""); setPhase("starting");
@@ -73,7 +73,7 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
     room.on(RoomEvent.DataReceived, (payload) => {
       const e = dec(payload);
       if (e?.t === "like") { setLikes((n) => n + e.n); heart(); }
-      if (e?.t === "gift") toast(`${e.from} sent ${e.emoji}`);
+      if (e?.t === "gift") gift(e.from, e.gift);
     });
     try {
       await room.connect(j.url, j.token);
