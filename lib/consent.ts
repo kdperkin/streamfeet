@@ -3,7 +3,7 @@
 // of the text the creator saw, so older signatures stay provable after the form changes.
 // Have a lawyer review this text before launch.
 
-export const CONSENT_VERSION = "2026-12-25.v4"; // v4: one checkbox for the whole list (v3 is the pending policy-pages wording)
+export const CONSENT_VERSION = "2026-12-25.v5"; // v5: last 3 lives are kept instead of 7 days. v4: one checkbox for the whole list (v3 is the pending policy-pages wording)
 
 export type ConsentItem = { key: string; label: string };
 export type ConsentSection = { title: string; intro: string; items: ConsentItem[] };
@@ -33,7 +33,7 @@ export const CONSENT_SECTIONS: ConsentSection[] = [
       { key: "onlyMe", label: "Only I appear in my content, unless the other person is also a verified Streamfeet creator who agreed to it." },
       { key: "noMinors", label: "I understand that content involving a minor, or anyone who did not consent, gets my account banned and reported to the authorities." },
       { key: "guidelines", label: "I have read and will follow the Community Guidelines. Streamfeet may review, remove or refuse any content, and suspend my account if I break them." },
-      { key: "recording", label: "I agree that my lives are recorded and kept on my profile for 7 days, then deleted." },
+      { key: "recording", label: "I agree that my lives are recorded and that my 3 most recent lives stay on my profile. Older ones are deleted." },
     ],
   },
   {

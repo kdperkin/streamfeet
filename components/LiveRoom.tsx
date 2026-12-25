@@ -109,7 +109,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
             <h2 style={{ marginTop: 10 }}>@{model.handle} is live</h2>
             <p style={{ margin: "4px 0" }}>{stream.title}</p>
             <span className="live-pill">● LIVE · 🔒 Paid</span>
-            <p className="muted">Pay once to join. Includes the replay for 7 days.</p>
+            <p className="muted">Pay once to join. Includes the replay while it is on the creator's profile.</p>
             <button className="cta full" onClick={() => buyTicket("wallet")} disabled={balance < price}>
               Join for {money(price)} from wallet
             </button>

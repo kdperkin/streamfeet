@@ -78,7 +78,7 @@ export default async function FanDashboard() {
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>My live tickets</h2>
-        {tickets.length === 0 && <p className="muted">Paid lives you join show up here. Replays last 7 days.</p>}
+        {tickets.length === 0 && <p className="muted">Paid lives you join show up here. Replays stay up while they are among the creator's 3 newest lives.</p>}
         {tickets.map((t, i) => t.streams && (
           <Link key={i} href={`/live/${t.streams.id}`} className="row" style={{ padding: "6px 0" }}>
             <span>@{t.streams.profiles?.handle} · {t.streams.title || "Live"}</span><span className="muted">{day(t.created_at)}</span>
