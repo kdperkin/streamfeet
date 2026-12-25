@@ -49,14 +49,24 @@ export type FeedItem =
   | { kind: "photo"; photo: Photo; model: Model }
   | { kind: "live"; stream: Stream; model: Model };
 
-export type Gift = { id: string; name: string; emoji: string; priceCents: number };
+export type Gift = { id: string; name: string; priceCents: number };
 
+/** Live gifts, cheapest first. Art: public/gifts/<id>.svg. Prices charged come from gift_catalog (migration 0015): keep both in step. */
 export const GIFTS: Gift[] = [
-  { id: "rose", name: "Rose", emoji: "🌹", priceCents: 100 },
-  { id: "polish", name: "Nail Polish", emoji: "💅", priceCents: 300 },
-  { id: "heels", name: "Heels", emoji: "👠", priceCents: 1000 },
-  { id: "crown", name: "Crown", emoji: "👑", priceCents: 2500 },
-  { id: "diamond", name: "Diamond", emoji: "💎", priceCents: 10000 },
+  { id: "rose", name: "Rose", priceCents: 100 },
+  { id: "polish", name: "Nail Polish", priceCents: 300 },
+  { id: "toering", name: "Toe Ring", priceCents: 500 },
+  { id: "heels", name: "Heels", priceCents: 1000 },
+  { id: "anklet", name: "Charm Anklet", priceCents: 1500 },
+  { id: "crown", name: "Crown", priceCents: 2500 },
+  { id: "champagne", name: "Champagne", priceCents: 5000 },
+  { id: "diamond", name: "Diamond", priceCents: 10000 },
+  { id: "handbag", name: "Designer Bag", priceCents: 15000 },
+  { id: "sportscar", name: "Sports Car", priceCents: 25000 },
+  { id: "yacht", name: "Yacht", priceCents: 35000 },
+  { id: "jet", name: "Private Jet", priceCents: 50000 },
 ];
+/** Gifts from this price up also play big in the middle of the live. */
+export const BIG_GIFT_CENTS = 10000;
 
 export const money = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;

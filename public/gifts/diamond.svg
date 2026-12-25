@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="c" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#d4fbff"/><stop offset=".5" stop-color="#22e5ff"/><stop offset="1" stop-color="#0a94d6"/></linearGradient></defs><path d="M24 16H72L92 40L48 88L4 40Z" fill="url(#c)"/>
+<path d="M24 16L32 40H4Z" fill="#8df3ff"/><path d="M24 16H48L32 40Z" fill="#e9fdff"/><path d="M48 16L64 40H32Z" fill="#a6f5ff"/><path d="M48 16H72L64 40Z" fill="#5fe6fb"/><path d="M72 16L92 40H64Z" fill="#2ac4ee"/>
+<path d="M4 40H32L48 88Z" fill="#33cdf0"/><path d="M32 40H64L48 88Z" fill="#74ecff"/><path d="M64 40H92L48 88Z" fill="#0b86c9"/>
+<path d="M28 20H40L30 34Z" fill="#fff" opacity=".8"/><path d="M80 5Q80 15 90 15Q80 15 80 25Q80 15 70 15Q80 15 80 5Z" fill="#fff"/><path d="M14 63Q14 70 21 70Q14 70 14 77Q14 70 7 70Q14 70 14 63Z" fill="#ff8fd6"/></svg>

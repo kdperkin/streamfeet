@@ -5,7 +5,7 @@ import { isDemo } from "@/lib/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import { GIFTS, money } from "@/lib/types";
 import CoinTopup from "@/components/CoinTopup";
-import GiftIcon from "@/components/GiftIcon";
+import GiftIcon, { GiftBox } from "@/components/GiftIcon";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +47,12 @@ export default async function FanDashboard() {
         <CoinTopup />
       </div>
 
-      <h2>🎁 Gifts you can send</h2>
-      <p className="muted" style={{ marginTop: 0 }}>Open a live and tap the gift button. The price comes out of your balance and goes to the creator.</p>
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 6 }}>
+      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}><GiftBox /> Gifts you can send</h2>
+      <p className="muted" style={{ marginTop: 0 }}>Open a live and tap the gift button. The price comes out of your balance. The creator gets 80% and Streamfeet keeps 20%.</p>
+      <div className="gift-grid" style={{ marginBottom: 16 }}>
         {GIFTS.map((g) => (
-          <div key={g.id} className="mini" style={{ alignItems: "center", minWidth: 72 }}>
-            <GiftIcon gift={g} /><span style={{ fontSize: 12 }}>{g.name}</span><b>{money(g.priceCents)}</b>
+          <div key={g.id} className="mini" style={{ alignItems: "center", textAlign: "center" }}>
+            <GiftIcon gift={g} size={44} /><span style={{ fontSize: 12 }}>{g.name}</span><b>{money(g.priceCents)}</b>
           </div>
         ))}
       </div>

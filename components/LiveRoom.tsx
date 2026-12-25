@@ -6,6 +6,7 @@ import type { Model, Stream } from "@/lib/types";
 import { money, type Gift } from "@/lib/types";
 import { dec, enc } from "@/lib/live-events";
 import { artBg, Avatar } from "./Art";
+import { GiftBox } from "./GiftIcon";
 import GiftSheet from "./GiftSheet";
 import ReportSheet from "./ReportSheet";
 import { useLiveFx } from "./useLiveFx";
@@ -25,10 +26,10 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
   const [ended, setEnded] = useState(false);
   const [gifts, setGifts] = useState(false);
   const [report, setReport] = useState(false);
-  const [balance, setBalance] = useState(demo ? 5000 : 0);
+  const [balance, setBalance] = useState(demo ? 100000 : 0);
   useEffect(() => { if (!demo) fetch("/api/wallet").then((r) => r.json()).then((w) => setBalance(w.balanceCents ?? 0)); }, [demo]);
   const [err, setErr] = useState("");
-  const { heart, toast, layer } = useLiveFx();
+  const { heart, toast, gift, layer } = useLiveFx();
 
   useEffect(() => {
     if (!unlocked) return;
@@ -38,7 +39,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
       const a = setInterval(() => { heart(); setLikes((n) => n + 1); }, 450);
       const b = setInterval(() => {
         const n = names[Math.floor(Math.random() * names.length)];
-        toast(Math.random() > .5 ? `${n} sent 🌹` : `${n} joined`);
+        if (Math.random() > .5) gift(n, "rose"); else toast(`${n} joined`);
         setViewers((v) => v + (Math.random() > .3 ? 1 : -1));
       }, 2600);
       return () => { clearInterval(a); clearInterval(b); };
@@ -65,7 +66,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
       room.on(RoomEvent.DataReceived, (payload) => {
         const e = dec(payload);
         if (e?.t === "like") { setLikes((n) => n + e.n); for (let i = 0; i < Math.min(e.n, 5); i++) heart(); }
-        if (e?.t === "gift") toast(`${e.from} sent ${e.emoji}`);
+        if (e?.t === "gift") gift(e.from, e.gift);
       });
       if (cancelled) return;
       try {
@@ -84,7 +85,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
       fetch("/api/like", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "stream", id: stream.id, taps: n }) });
     }, 3000);
     return () => { cancelled = true; clearInterval(flush); roomRef.current?.disconnect(); };
-  }, [demo, stream.id, model.id, heart, toast, unlocked]);
+  }, [demo, stream.id, model.id, heart, toast, gift, unlocked]);
 
   const buyTicket = async (method: "wallet" | "card" | "paypal") => {
     setPayErr("");
@@ -135,8 +136,8 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
     const j = await r.json();
     if (!j.ok) return toast(j.error ?? "Gift failed");
     setBalance((b) => b - g.priceCents);
-    toast(`You sent ${g.emoji} ${g.name}`);
-    roomRef.current?.localParticipant.publishData(enc({ t: "gift", gift: g.id, emoji: g.emoji, from: "someone" }), { reliable: true });
+    gift("You", g.id);
+    roomRef.current?.localParticipant.publishData(enc({ t: "gift", gift: g.id, from: "someone" }), { reliable: true });
   };
 
   return (
@@ -164,7 +165,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
       )}
       <div className="live-bar" onClick={(e) => e.stopPropagation()}>
         <div className="hint" onClick={tap}>Tap anywhere to like ♥</div>
-        <button className="round" onClick={() => setGifts(true)} aria-label="Send gift">🎁</button>
+        <button className="round" onClick={() => setGifts(true)} aria-label="Send gift"><GiftBox /></button>
       </div>
       {gifts && <div onClick={(e) => e.stopPropagation()}><GiftSheet balanceCents={balance} onSend={sendGift} onClose={() => setGifts(false)} /></div>}
       {report && <div onClick={(e) => e.stopPropagation()}><ReportSheet targetType="stream" targetId={stream.id} userId={model.id} onClose={() => setReport(false)} /></div>}

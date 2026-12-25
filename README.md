@@ -25,7 +25,7 @@ npm run dev
 
 With no keys in `.env.local`, the app runs on sample data:
 - **Home**: swipe up/down. Double-tap a photo to like it. "Unlock" reveals it (no charge in demo).
-- **Live tab / live cards**: tap anywhere to send hearts, 🎁 to send gifts.
+- **Live tab / live cards**: tap anywhere to send hearts, the gift box to send gifts ($1 to $500).
 - **+ button**: the model studio. Shows your camera, tap **GO LIVE**, tap **END**. (Demo shows your own camera only; nothing is broadcast.)
 - **Profile**: Photos tab + "Lives (7 days)" tab with a countdown on each replay.
 - **Wallet**: fan top-ups and history; model earnings, 7-day hold, and Withdraw.
