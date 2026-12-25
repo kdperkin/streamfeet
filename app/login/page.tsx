@@ -32,7 +32,7 @@ export default function Login() {
     setBusy(true);
     try {
       if (mode === "reset") {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/settings` });
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/settings/password` });
         return setMsg(error ? error.message : "Check your email for a reset link.");
       }
       if (pw.length < 8) return setMsg("Password must be at least 8 characters");

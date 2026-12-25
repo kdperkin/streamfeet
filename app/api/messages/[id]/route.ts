@@ -19,15 +19,16 @@ export async function GET(_req: Request, ctx: Ctx) {
   const { data: c } = await sb.from("conversations").select("user_a, user_b").eq("id", id).maybeSingle();
   if (!c) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const otherId = c.user_a === user.id ? c.user_b : c.user_a;
-  const [{ data: o }, { data: msgs }] = await Promise.all([
+  const [{ data: o }, { data: msgs }, { data: receipts }] = await Promise.all([
     sb.from("profiles").select("id, handle, display_name, avatar_url, role").eq("id", otherId).single(),
     sb.from("messages").select("id, sender_id, body, created_at, read_at").eq("conversation_id", id).order("created_at", { ascending: false }).limit(200),
+    sb.rpc("shows_read_receipts", { p_user: otherId }),
   ]);
   await sb.rpc("mark_read", { p_conv: id });
   return NextResponse.json({
     me: user.id,
     other: { id: o?.id, handle: o?.handle, displayName: o?.display_name || o?.handle, avatarUrl: o?.avatar_url, role: o?.role },
-    messages: (msgs ?? []).reverse().map((m) => ({ id: m.id, mine: m.sender_id === user.id, body: m.body, at: m.created_at, read: !!m.read_at })),
+    messages: (msgs ?? []).reverse().map((m) => ({ id: m.id, mine: m.sender_id === user.id, body: m.body, at: m.created_at, read: !!m.read_at && receipts !== false })),
   });
 }
 

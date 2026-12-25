@@ -109,3 +109,25 @@ export async function getStream(id: string): Promise<{ stream: Stream; model: Mo
   const counts = data.status === "live" ? await viewerCounts([data.room_name]) : {};
   return { stream: mapStream(data, counts[data.room_name]), model: mapModel((data as any).profiles) };
 }
+
+export type SearchHit = { model: Model; liveId?: string; posts: number };
+
+/** Creator search by name, username or bio. Real creators first (live ones on top), then the labelled mockups. */
+export async function searchCreators(query: string, liveOnly = false): Promise<SearchHit[]> {
+  const q = query.trim().replace(/^@+/, "").toLowerCase().slice(0, 50);
+  const match = (m: Model) => !q || [m.handle, m.displayName, m.bio].some((s) => s.toLowerCase().includes(q));
+  const posts = (id: string) => demoPhotos.filter((p) => p.modelId === id).length;
+  if (isDemo) {
+    return demoModels.filter(match)
+      .map((model) => ({ model, posts: posts(model.id), liveId: demoStreams.find((s) => s.modelId === model.id && s.status === "live")?.id }))
+      .filter((h) => !liveOnly || h.liveId).sort((a, b) => Number(!!b.liveId) - Number(!!a.liveId));
+  }
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("search_creators", { p_q: q, p_live_only: liveOnly });
+  if (error) throw new Error(error.message);
+  const real = (data ?? []).map((r: any) => ({ liveId: r.live_id ?? undefined, posts: r.posts,
+    model: mapModel({ ...r, id_verification_status: "verified" }) })); // the search only returns verified creators
+  const taken = new Set(real.map((h: SearchHit) => h.model.handle));
+  const mock = showMockups && !liveOnly ? demoModels.filter((m) => match(m) && !taken.has(m.handle)) : [];
+  return [...real, ...mock.map((m) => ({ model: liveMockupModel(m), posts: posts(m.id) }))];
+}

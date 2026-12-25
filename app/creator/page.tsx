@@ -58,7 +58,7 @@ export default async function CreatorDashboard() {
   const steps = [
     { done: profile.id_verification_status === "verified", label: `ID check: ${ID_STATUS[profile.id_verification_status ?? "none"] ?? "Not started"}`, href: "/verify" },
     { done: !!profile.content_consent_at, label: profile.content_consent_at ? "Creator agreement signed" : "Sign the creator agreement", href: "/onboarding" },
-    { done: !!profile.payout_method, label: profile.payout_method ? "Payout method added" : "Add how you get paid", href: "/onboarding" },
+    { done: !!profile.payout_method, label: profile.payout_method ? "Payout method added" : "Add how you get paid", href: "/settings/payouts" },
   ];
 
   return (
@@ -76,7 +76,7 @@ export default async function CreatorDashboard() {
         <Link href="/wallet" className="cta full">Withdraw</Link>
         <p className="muted" style={{ marginBottom: 0 }}>
           {profile.payout_method ? `Paid to ${METHOD[profile.payout_method] ?? profile.payout_method}. ` : "Add a payout method to withdraw. "}
-          Paxum, US bank (ACH), bank wire or USDC · $20 minimum · <Link href="/onboarding" style={{ textDecoration: "underline" }}>Change</Link>
+          Paxum, US bank (ACH), bank wire or USDC · $20 minimum · <Link href="/settings/payouts" style={{ textDecoration: "underline" }}>Change</Link>
         </p>
       </div>
 
@@ -113,7 +113,7 @@ export default async function CreatorDashboard() {
       )}
 
       <div className="card">
-        <div className="row"><h2 style={{ margin: 0 }}>My photos</h2><Link href="/settings" className="muted">Manage</Link></div>
+        <div className="row"><h2 style={{ margin: 0 }}>My photos</h2><Link href="/settings/posts" className="muted">Manage</Link></div>
         <p className="muted">{count("approved")} live · {count("pending_review")} in review · {count("rejected")} rejected</p>
         {photos.slice(0, 8).map((p) => (
           <div className="row" key={p.id}><span>{p.caption || "Untitled"} · {money(p.price_cents)}</span>
