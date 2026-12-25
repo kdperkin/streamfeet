@@ -1,5 +1,6 @@
 import { config } from "@/lib/config";
-import { AccessToken, EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient, S3Upload } from "livekit-server-sdk";
+import { enc, parseRoomState, type LiveEvent, type RoomState } from "@/lib/live-events";
+import { AccessToken, DataPacket_Kind, EgressClient, EncodedFileOutput, EncodedFileType, RoomServiceClient, S3Upload } from "livekit-server-sdk";
 
 export const wsUrl = () => config.livekitUrl;
 const httpUrl = () => config.livekitUrl.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
@@ -44,6 +45,18 @@ export async function endRoom(room: string) {
   const svc = new RoomServiceClient(httpUrl(), key(), secret());
   await svc.deleteRoom(room).catch(() => {});
 }
+
+const rooms = () => new RoomServiceClient(httpUrl(), key(), secret());
+
+/** Shows an event to everyone in the live, as the server (viewers can't send gifts or comments themselves). */
+export const sendToRoom = (room: string, e: LiveEvent) => rooms().sendData(room, enc(e), DataPacket_Kind.RELIABLE, {});
+
+/** Comments on/off and who is muted, for this live only. */
+export async function getRoomState(room: string): Promise<RoomState> {
+  return parseRoomState((await rooms().listRooms([room]))[0]?.metadata);
+}
+export const setRoomState = (room: string, s: RoomState) => rooms().updateRoomMetadata(room, JSON.stringify(s));
+export const removeFromRoom = (room: string, userId: string) => rooms().removeParticipant(room, userId).catch(() => {}); // not in the room = fine
 
 /** Real viewer counts per room from LiveKit (participants minus the host). Empty if LiveKit isn't set up. */
 export async function viewerCounts(rooms: string[]): Promise<Record<string, number>> {

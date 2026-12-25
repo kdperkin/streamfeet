@@ -4,17 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
 import type { Model, Stream } from "@/lib/types";
 import { money, type Gift } from "@/lib/types";
-import { dec, enc } from "@/lib/live-events";
+import { dec, enc, parseRoomState, type RoomState } from "@/lib/live-events";
+import { BIG_GIFT_CENTS } from "@/lib/types";
 import { artBg, Avatar } from "./Art";
-import { GiftBox } from "./GiftIcon";
+import GiftIcon, { GiftBox } from "./GiftIcon";
+import FollowButton from "./FollowButton";
 import GiftSheet from "./GiftSheet";
+import { CommentBox, LiveChat, useLiveChat, type ChatLine } from "./LiveChat";
 import ReportSheet from "./ReportSheet";
+import { GiftersSheet, TopGifters, useTopGifters } from "./TopGifters";
 import { useLiveFx } from "./useLiveFx";
 import { usePayMethods } from "@/lib/usePayMethods";
 import { signInToBuy } from "@/lib/signin";
 
-/** Viewer screen: watch, tap anywhere to like, send gifts. */
-export default function LiveRoom({ stream, model, demo, hasAccess = true }: { stream: Stream; model: Model; demo: boolean; hasAccess?: boolean }) {
+const COMBO_MS = 5000;
+
+/** Viewer screen: watch, tap anywhere to like, comment, send gifts. */
+export default function LiveRoom({ stream, model, demo, hasAccess = true, following = null }: { stream: Stream; model: Model; demo: boolean; hasAccess?: boolean; following?: boolean | null }) {
   const [unlocked, setUnlocked] = useState(hasAccess);
   const pay = usePayMethods();
   const [payErr, setPayErr] = useState("");
@@ -23,12 +29,24 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
   const pendingTaps = useRef(0);
   const [likes, setLikes] = useState(stream.likes);
   const [viewers, setViewers] = useState(stream.viewers ?? 0);
+  const [canFollow, setCanFollow] = useState(following === false); // hides once followed; unfollow from the profile
   const [ended, setEnded] = useState(false);
   const [gifts, setGifts] = useState(false);
   const [report, setReport] = useState(false);
   const [balance, setBalance] = useState(demo ? 100000 : 0);
-  useEffect(() => { if (!demo) fetch("/api/wallet").then((r) => r.json()).then((w) => setBalance(w.balanceCents ?? 0)); }, [demo]);
+  useEffect(() => { if (!demo) fetch("/api/wallet").then((r) => r.json()).then((w) => { wallet.current = w.balanceCents ?? 0; setBalance(wallet.current); }).catch(() => {}); }, [demo]);
+  const wallet = useRef(balance);          // same number, readable between fast taps
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const batch = useRef(0);
   const [err, setErr] = useState("");
+  const [meId, setMeId] = useState("");
+  const [state, setState] = useState<RoomState>({ commentsOff: false, muted: [] });
+  const [picked, setPicked] = useState<ChatLine | null>(null); // whose comment was tapped
+  const [ranking, setRanking] = useState(false);
+  const [combo, setCombo] = useState<{ gift: Gift; n: number } | null>(null);
+  const comboTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { lines, say } = useLiveChat();
+  const { list: gifters, load: loadGifters, add: addGifter } = useTopGifters(unlocked ? stream.id : "");
   const { heart, toast, gift, layer } = useLiveFx();
 
   useEffect(() => {
@@ -39,7 +57,10 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
       const a = setInterval(() => { heart(); setLikes((n) => n + 1); }, 450);
       const b = setInterval(() => {
         const n = names[Math.floor(Math.random() * names.length)];
-        if (Math.random() > .5) gift(n, "rose"); else toast(`${n} joined`);
+        const roll = Math.random();
+        if (roll > .6) gift(n, "rose");
+        else if (roll > .25) say({ from: n, fromId: n, text: ["love the color 😍", "hi from Miami", "best live today", "show the anklet!"][Math.floor(Math.random() * 4)] });
+        else say({ from: n, fromId: n, text: "", joined: true });
         setViewers((v) => v + (Math.random() > .3 ? 1 : -1));
       }, 2600);
       return () => { clearInterval(a); clearInterval(b); };
@@ -57,22 +78,30 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
         if (track.kind === Track.Kind.Video && videoRef.current) track.attach(videoRef.current);
         if (track.kind === Track.Kind.Audio) document.body.appendChild(track.attach());
       });
-      room.on(RoomEvent.ParticipantConnected, () => setViewers(room.remoteParticipants.size));
+      room.on(RoomEvent.ParticipantConnected, (p) => {
+        setViewers(room.remoteParticipants.size);
+        say({ from: p.name || "Someone", fromId: p.identity, text: "", joined: true });
+      });
+      room.on(RoomEvent.RoomMetadataChanged, (m) => setState(parseRoomState(m)));
       room.on(RoomEvent.ParticipantDisconnected, (p) => {
         setViewers(room.remoteParticipants.size);
         if (p.identity === model.id) setEnded(true);
       });
       room.on(RoomEvent.Disconnected, () => setEnded(true));
-      room.on(RoomEvent.DataReceived, (payload) => {
-        const e = dec(payload);
+      room.on(RoomEvent.DataReceived, (payload, sender) => {
+        const e = dec(payload, sender);
         if (e?.t === "like") { setLikes((n) => n + e.n); for (let i = 0; i < Math.min(e.n, 5); i++) heart(); }
-        if (e?.t === "gift") gift(e.from, e.gift);
+        if (e?.t === "comment") say(e);
+        // My own gifts are already on screen from when I sent them
+        if (e?.t === "gift" && e.fromId !== room.localParticipant.identity) { gift(e.from, e.gift, e.avatar); addGifter(e.fromId, e.from, e.gift, e.avatar); }
       });
       if (cancelled) return;
       try {
         await room.connect(j.url, j.token);
       } catch { setErr("Couldn't connect. Check your signal and try again."); return; }
       setViewers(room.remoteParticipants.size);
+      setMeId(room.localParticipant.identity);
+      setState(parseRoomState(room.metadata));
       // The creator may already be publishing when we join
       room.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => {
         if (pub.track?.kind === Track.Kind.Video && videoRef.current) pub.track.attach(videoRef.current);
@@ -85,7 +114,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
       fetch("/api/like", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "stream", id: stream.id, taps: n }) });
     }, 3000);
     return () => { cancelled = true; clearInterval(flush); roomRef.current?.disconnect(); };
-  }, [demo, stream.id, model.id, heart, toast, gift, unlocked]);
+  }, [demo, stream.id, model.id, heart, gift, say, addGifter, unlocked]);
 
   const buyTicket = async (method: "wallet" | "card" | "paypal") => {
     setPayErr("");
@@ -95,7 +124,7 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
     const j = await r.json();
     if (j.url) { location.href = j.url; return; }
     if (j.error) return setPayErr(j.error);
-    if (method === "wallet") setBalance((b) => b - (stream.priceCents ?? 0));
+    if (method === "wallet") { wallet.current -= stream.priceCents ?? 0; setBalance(wallet.current); }
     setUnlocked(true);
   };
 
@@ -129,16 +158,29 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
     heart(); setLikes((n) => n + 1); pendingTaps.current++;
     roomRef.current?.localParticipant.publishData(enc({ t: "like", n: 1, from: "" }), { reliable: false });
   };
-  const sendGift = async (g: Gift) => {
+  /** Gifts are sent one after another, so fast combo taps can't overtake each other. A failed one cancels the taps behind it. */
+  const sendGift = (g: Gift) => {
     setGifts(false);
-    const r = await fetch("/api/gifts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ streamId: stream.id, giftId: g.id }) });
-    if (r.status === 401) return signInToBuy();
-    const j = await r.json();
-    if (!j.ok) return toast(j.error ?? "Gift failed");
-    setBalance((b) => b - g.priceCents);
-    gift("You", g.id);
-    roomRef.current?.localParticipant.publishData(enc({ t: "gift", gift: g.id, from: "someone" }), { reliable: true });
+    if (wallet.current < g.priceCents) { setCombo(null); setGifts(true); return; }
+    wallet.current -= g.priceCents; setBalance(wallet.current);
+    clearTimeout(comboTimer.current);
+    if (g.priceCents < BIG_GIFT_CENTS) {
+      setCombo((c) => ({ gift: g, n: c?.gift.id === g.id ? c.n + 1 : 1 }));
+      comboTimer.current = setTimeout(() => setCombo(null), COMBO_MS);
+    } else setCombo(null);
+    const refund = () => { wallet.current += g.priceCents; setBalance(wallet.current); };
+    const run = batch.current;
+    sending.current = sending.current.then(async () => {
+      if (run !== batch.current) return refund();
+      const r = await fetch("/api/gifts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ streamId: stream.id, giftId: g.id }) }).catch(() => null);
+      if (r?.status === 401) return signInToBuy();
+      const j = (await r?.json().catch(() => null)) ?? { error: "No connection. Check your wallet before you try again." };
+      if (!j.ok) { batch.current++; refund(); setCombo(null); return toast(j.error ?? "Gift failed"); }
+      gift("You", g.id);
+      addGifter(meId || "me", "You", g.id);
+    });
   };
+  const closed = state.commentsOff ? "Comments are off" : meId && state.muted.includes(meId) ? "The creator muted you" : undefined;
 
   return (
     <div className="slide" style={{ height: "calc(100dvh - var(--nav-h))" }} onClick={tap}>
@@ -152,11 +194,14 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
           <div><div style={{ fontWeight: 700, fontSize: 13 }}>{model.displayName}</div>
             <div style={{ fontSize: 11 }}>♥ {likes.toLocaleString()}</div></div>
         </Link>
+        {canFollow && <FollowButton creatorId={model.id} following={false} small onChange={(on) => setCanFollow(!on)} />}
         <span className="live-pill">● LIVE</span><span className="pill">👁 {Math.max(viewers, 0)}</span>
+        <TopGifters list={gifters} onOpen={() => { loadGifters(); setRanking(true); }} />
         <button className="x" onClick={() => setReport(true)} aria-label="Report">⋯</button>
         <Link href="/" className="x" style={{ marginLeft: 4 }} aria-label="Close">✕</Link>
       </div>
       {layer}
+      <LiveChat lines={lines} hostId={model.id} meId={meId} onPick={setPicked} />
       {(ended || err) && (
         <div className="sheet-bg" style={{ display: "grid", placeItems: "center", textAlign: "center" }}>
           <div><h2>{err || "Live has ended"}</h2>
@@ -164,9 +209,17 @@ export default function LiveRoom({ stream, model, demo, hasAccess = true }: { st
         </div>
       )}
       <div className="live-bar" onClick={(e) => e.stopPropagation()}>
-        <div className="hint" onClick={tap}>Tap anywhere to like ♥</div>
+        <CommentBox streamId={stream.id} closed={closed} onError={toast} onSent={demo ? (text) => say({ from: "You", fromId: meId, text }) : undefined} />
         <button className="round" onClick={() => setGifts(true)} aria-label="Send gift"><GiftBox /></button>
       </div>
+      {combo && !gifts && (
+        <button className="combo" onClick={(e) => { e.stopPropagation(); sendGift(combo.gift); }} aria-label={`Send another ${combo.gift.name}, ${money(combo.gift.priceCents)}`}>
+          <svg key={combo.n} viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="39" pathLength={100} /></svg>
+          <GiftIcon gift={combo.gift} size={38} /><b>x{combo.n}</b><small>Send again {money(combo.gift.priceCents)}</small>
+        </button>
+      )}
+      {ranking && <div onClick={(e) => e.stopPropagation()}><GiftersSheet list={gifters} onClose={() => setRanking(false)} /></div>}
+      {picked && <div onClick={(e) => e.stopPropagation()}><ReportSheet targetType="profile" targetId={picked.fromId} userId={picked.fromId} onClose={() => setPicked(null)} /></div>}
       {gifts && <div onClick={(e) => e.stopPropagation()}><GiftSheet balanceCents={balance} onSend={sendGift} onClose={() => setGifts(false)} /></div>}
       {report && <div onClick={(e) => e.stopPropagation()}><ReportSheet targetType="stream" targetId={stream.id} userId={model.id} onClose={() => setReport(false)} /></div>}
       {demo && <div className="demo-flag">DEMO · balance {money(balance)}</div>}

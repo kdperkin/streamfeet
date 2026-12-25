@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Art";
+import FollowButton from "@/components/FollowButton";
 import PayoutAccount from "@/components/PayoutAccount";
 import { Head, type Me, send, Toggle, useMe } from "@/components/SettingsUI";
 import type { UserSettings } from "@/lib/settings";
@@ -17,6 +18,7 @@ const SECTIONS: Record<string, [string, "all" | "creator", (p: P) => React.React
   notifications: ["Notifications", "all", Notifications],
   privacy: ["Search visibility", "creator", Privacy],
   messages: ["Messages", "all", Messages],
+  following: ["Following", "all", Following],
   blocked: ["Blocked accounts", "all", Blocked],
   payouts: ["Payouts", "creator", Payouts],
   verification: ["Verification", "creator", Verification],
@@ -141,7 +143,7 @@ function Notifications() {
       <p className="muted">Red dots on the bottom menu inside the app.</p>
       {s && <>
         <Toggle label="New messages" sub="A dot on Messages when you have unread chats" on={s.notifyMessages} onChange={(v) => save("notifyMessages", v)} />
-        <Toggle label="Someone is live" sub="A dot on Search when a creator is live" on={s.notifyLive} onChange={(v) => save("notifyLive", v)} />
+        <Toggle label="Someone you follow is live" sub="A dot on Search when a creator you follow is live" on={s.notifyLive} onChange={(v) => save("notifyLive", v)} />
       </>}
       <Note text={msg || (s ? "" : "Loading…")} />
     </>
@@ -206,6 +208,27 @@ function Blocked() {
           <button className="cta ghost" style={{ marginTop: 0 }} onClick={() => unblock(u)}>Unblock</button></div>
       ))}
       {list?.length === 0 && !msg && <p className="muted" style={{ textAlign: "center", marginTop: 32 }}>You haven&apos;t blocked anyone.</p>}
+      <Note text={msg || (list ? "" : "Loading…")} />
+    </>
+  );
+}
+
+function Following() {
+  const [list, setList] = useState<BlockedUser[] | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    fetch("/api/follow").then((r) => r.json()).then((j) => (Array.isArray(j) ? setList(j) : setMsg(j.error))).catch(() => setMsg("No connection. Try again."));
+  }, []);
+  return (
+    <>
+      <p className="muted">Only you can see who you follow. Creators see their total number of followers.</p>
+      {list?.map((u) => (
+        <div key={u.id} className="set-row">
+          <Link href={u.handle ? `/u/${u.handle}` : "#"} className="hit"><Avatar name={u.displayName} hue={250} url={u.avatarUrl} size={44} />
+            <span className="t">{u.displayName}{u.handle && <small style={{ display: "block" }} className="muted">@{u.handle}</small>}</span></Link>
+          <FollowButton creatorId={u.id} following small /></div>
+      ))}
+      {list?.length === 0 && <p className="muted" style={{ textAlign: "center", marginTop: 32 }}>You don&apos;t follow anyone yet.</p>}
       <Note text={msg || (list ? "" : "Loading…")} />
     </>
   );
