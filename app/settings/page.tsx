@@ -19,6 +19,7 @@ export default function Settings() {
     ["Your account", [
       { icon: "👤", label: "Edit profile", href: "/settings/edit", keys: "photo name username handle bio" },
       { icon: "🔐", label: "Password and security", href: "/settings/password", keys: "log out devices email" },
+      { icon: "➕", label: "Following", href: "/settings/following", keys: "follow unfollow creators" },
       { icon: "🔔", label: "Notifications", href: "/settings/notifications", keys: "dots messages live" },
     ]],
     creator

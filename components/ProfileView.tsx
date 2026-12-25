@@ -5,15 +5,18 @@ import { useState } from "react";
 import type { Model, Photo, Stream } from "@/lib/types";
 import { money } from "@/lib/types";
 import { artBg, Avatar } from "./Art";
+import FollowButton from "./FollowButton";
 import ReportSheet from "./ReportSheet";
 
 
-export default function ProfileView({ model, photos, live, replays, demo, isMe, isFan }:
-  { model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean; isFan?: boolean }) {
+export default function ProfileView({ model, photos, live, replays, demo, isMe, isFan, followers = null, following = false }:
+  { model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean; isFan?: boolean; followers?: number | null; following?: boolean }) {
   const [tab, setTab] = useState<"photos" | "replays">("photos");
   const [open, setOpen] = useState<React.ComponentProps<typeof MediaViewer>["item"] | null>(null);
   const [report, setReport] = useState(false);
   const [playing, setPlaying] = useState<Stream | null>(null);
+  const [count, setCount] = useState(followers ?? 0);
+  const isCreator = model.verified || photos.length > 0 || (isMe && !isFan); // only creators can be followed
   const sampleOnly = model.mockup && !demo; // mockup profile on the live site: nothing to message, report or buy
 
   return (
@@ -23,10 +26,12 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe, 
         <Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} live={!!live} />
         <div style={{ fontWeight: 800, fontSize: 18 }}>{model.displayName}</div>
         <div className="muted">@{model.handle} {model.verified && <span className="badge-ok">✓ 18+ ID verified</span>}{model.mockup && <span className="badge-mock">Mockup profile</span>}</div>
+        {followers !== null && !sampleOnly && isCreator && <div style={{ fontSize: 14 }}><b>{count.toLocaleString()}</b> <span className="muted">{count === 1 ? "follower" : "followers"}</span></div>}
         <div style={{ fontSize: 14 }}>{model.bio}</div>
         {sampleOnly && <p className="muted" style={{ fontSize: 13 }}>This is a sample profile to show how Streamfeet looks. It is not a real creator.</p>}
         {!isMe && !sampleOnly && (
           <div style={{ display: "flex", gap: 8 }}>
+            {followers !== null && isCreator && <FollowButton creatorId={model.id} following={following} onChange={(on) => setCount((n) => n + (on ? 1 : -1))} />}
             <button className="cta ghost" onClick={async () => {
               const j = await fetch("/api/messages/start", { method: "POST", headers: { "content-type": "application/json" },
                 body: JSON.stringify({ userId: model.id }) }).then((r) => r.json());

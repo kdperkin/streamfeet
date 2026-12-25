@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import type { FeedItem } from "@/lib/types";
 import { money } from "@/lib/types";
 import { artBg, Avatar } from "./Art";
+import { saveFollow } from "./FollowButton";
 import ReportSheet from "./ReportSheet";
 import Logo from "./Logo";
 import { usePayMethods } from "@/lib/usePayMethods";
@@ -11,21 +12,47 @@ import { signInToBuy } from "@/lib/signin";
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n));
 
-export default function Feed({ items }: { items: FeedItem[] }) {
-  const [tab, setTab] = useState<"all" | "live">("all");
-  const shown = tab === "live" ? items.filter((i) => i.kind === "live") : items;
+/** Who I follow, shared by every slide so one tap on + updates all of that creator's posts. null = no + button. */
+const Follows = createContext<{ ids: string[] | null; follow: (id: string) => void }>({ ids: null, follow: () => {} });
+
+/** The creator's picture, with TikTok's small + to follow them. Unfollow from their profile. */
+function Face({ model, live, sample }: { model: FeedItem["model"]; live?: boolean; sample?: boolean }) {
+  const { ids, follow } = useContext(Follows);
   return (
+    <div className="face">
+      <Link href={`/u/${model.handle}`}><Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} live={live} /></Link>
+      {ids && !sample && !ids.includes(model.id) && <button className="follow-plus" aria-label={`Follow ${model.displayName}`} onClick={() => follow(model.id)}>+</button>}
+    </div>
+  );
+}
+
+export default function Feed({ items, followed, following, meId }: { items: FeedItem[]; followed: FeedItem[]; following: string[] | null; meId?: string }) {
+  const [tab, setTab] = useState<"all" | "live" | "following">("all");
+  const [ids, setIds] = useState(following);
+  const follow = async (id: string) => {
+    setIds((x) => [id, ...(x ?? [])]);
+    if (await saveFollow(id, true)) setIds((x) => (x ?? []).filter((y) => y !== id));
+  };
+  // Creators followed a moment ago show from what's already loaded
+  const key = (i: FeedItem) => (i.kind === "photo" ? i.photo.id : i.stream.id);
+  const have = new Set(followed.map(key));
+  const mine = [...followed, ...items.filter((i) => !have.has(key(i)) && ids?.includes(i.model.id))];
+  const shown = tab === "live" ? items.filter((i) => i.kind === "live") : tab === "following" ? mine : items;
+  return (
+    <Follows.Provider value={{ ids: ids && meId ? [...ids, meId] : ids, follow }}>
     <div className="feed">
       <div className="brand-bar"><Logo small /></div>
-      <div className="top-tabs" style={{ position: "fixed", maxWidth: 480, margin: "0 auto" }}>
+      <div className={`top-tabs${ids ? " three" : ""}`} style={{ position: "fixed", maxWidth: 480, margin: "0 auto" }}>
         <button className={tab === "live" ? "on" : ""} onClick={() => setTab("live")}>Live</button>
+        {ids && <button className={tab === "following" ? "on" : ""} onClick={() => setTab("following")}>Following</button>}
         <button className={tab === "all" ? "on" : ""} onClick={() => setTab("all")}>Discover</button>
       </div>
       {shown.map((it) => it.kind === "photo"
         ? <PhotoSlide key={it.photo.id} item={it} />
         : <LiveSlide key={it.stream.id} item={it} />)}
-      {shown.length === 0 && <div className="slide" style={{ display: "grid", placeItems: "center" }}><p className="muted">Nobody is live right now.</p></div>}
+      {shown.length === 0 && <div className="slide" style={{ display: "grid", placeItems: "center" }}><p className="muted">{tab === "following" ? "Nothing here yet. Tap + on a creator to follow them." : "Nobody is live right now."}</p></div>}
     </div>
+    </Follows.Provider>
   );
 }
 
@@ -72,7 +99,7 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
       <div className="shade" />
       {bursts.map((b) => <span key={b.id} className="burst" style={{ left: b.x, top: b.y }}>♥</span>)}
       <div className="rail" onClick={(e) => e.stopPropagation()}>
-        <Link href={`/u/${model.handle}`}><Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} /></Link>
+        <Face model={model} sample={photo.sample} />
         <button onClick={() => like(!liked)}><span className={`big${liked ? " liked" : ""}`}>♥</span>{k(likes)}</button>
         <button onClick={() => navigator.share?.({ url: `${location.origin}/u/${model.handle}` })}><span className="big">↗</span>Share</button>
         {!photo.sample && <button onClick={() => setReport(true)}><span className="big">⋯</span></button>}
@@ -104,7 +131,7 @@ function LiveSlide({ item }: { item: Extract<FeedItem, { kind: "live" }> }) {
       <div className="shade" />
       <div className="live-top"><span className="live-pill">● LIVE</span>{stream.viewers !== undefined && <span className="pill">👁 {k(stream.viewers)}</span>}{stream.access === "paid" && <span className="pill">🔒 {money(stream.priceCents ?? 0)}</span>}</div>
       <div className="rail">
-        <Link href={`/u/${model.handle}`}><Avatar name={model.displayName} hue={model.avatarHue} url={model.avatarUrl} live /></Link>
+        <Face model={model} live />
         <span style={{ display: "flex", flexDirection: "column", alignItems: "center", fontSize: 12, fontWeight: 600 }}>
           <span className="big" style={{ fontSize: 32 }}>♥</span>{k(stream.likes)}</span>
       </div>

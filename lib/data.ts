@@ -35,8 +35,27 @@ function mockupFeed(): FeedItem[] {
 
 const previewBase = () => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/previews`;
 
-/** Live streams first, then newest photos — interleaved for the swipe feed. */
-export async function getFeed(): Promise<FeedItem[]> {
+/** Ids of the creators this person follows. null = following isn't available (signed out, or migration 0016 not applied yet). */
+export async function getFollowing(): Promise<string[] | null> {
+  if (isDemo) return ["m2"];
+  const sb = await supabaseServer();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await sb.from("follows").select("creator_id").eq("follower_id", user.id).order("created_at", { ascending: false }).limit(200);
+  return error ? null : (data ?? []).map((f) => f.creator_id);
+}
+
+/** A creator's follower total, or null while migration 0016 isn't applied (the Follow button stays hidden). */
+export async function getFollowerCount(creatorId: string): Promise<number | null> {
+  if (isDemo) return 1280;
+  const { data, error } = await (await supabaseServer()).rpc("follower_count", { p_creator: creatorId });
+  return error || typeof data !== "number" ? null : data;
+}
+
+/** Live streams first, then newest photos — interleaved for the swipe feed. `only` = just these creators (the Following tab). */
+export async function getFeed(only?: string[]): Promise<FeedItem[]> {
+  if (only && !only.length) return [];
+  if (isDemo && only) return (await getFeed()).filter((i) => only.includes(i.model.id));
   if (isDemo) {
     const byId = Object.fromEntries(demoModels.map((m) => [m.id, m]));
     const live = demoStreams.filter((s) => s.status === "live").map((s) => ({ kind: "live" as const, stream: s, model: byId[s.modelId] }));
@@ -51,9 +70,12 @@ export async function getFeed(): Promise<FeedItem[]> {
   }
   await closeDeadLives();
   const sb = await supabaseServer();
+  let streamQ = sb.from("streams").select(`*, profiles!streams_model_id_fkey!inner(${PROFILE_COLS})`).eq("status", "live");
+  let photoQ = sb.from("photos").select(`*, profiles!inner(${PROFILE_COLS})`).eq("status", "approved");
+  if (only) { streamQ = streamQ.in("model_id", only); photoQ = photoQ.in("model_id", only); }
   const [{ data: streams }, { data: photos }] = await Promise.all([
-    sb.from("streams").select(`*, profiles!streams_model_id_fkey!inner(${PROFILE_COLS})`).eq("status", "live").order("started_at", { ascending: false }).limit(20),
-    sb.from("photos").select(`*, profiles!inner(${PROFILE_COLS})`).eq("status", "approved").order("created_at", { ascending: false }).limit(40),
+    streamQ.order("started_at", { ascending: false }).limit(20),
+    photoQ.order("created_at", { ascending: false }).limit(40),
   ]);
   const counts = await viewerCounts((streams ?? []).map((s: any) => s.room_name));
   const live = (streams ?? []).map((s: any) => ({ kind: "live" as const, stream: mapStream(s, counts[s.room_name]), model: mapModel(s.profiles) }));
@@ -65,7 +87,7 @@ export async function getFeed(): Promise<FeedItem[]> {
     if (ph.length) out.push(ph.shift()!);
   }
   // Real creators always come first; mockups fill the feed after them.
-  return [...out, ...mockupFeed()];
+  return only ? out : [...out, ...mockupFeed()];
 }
 
 export async function getProfile(handle: string): Promise<{ model: Model; photos: Photo[]; live?: Stream; replays: Stream[] } | null> {
