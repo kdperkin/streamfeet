@@ -51,7 +51,7 @@ export type FeedItem =
 
 export type Gift = { id: string; name: string; priceCents: number };
 
-/** Live gifts, cheapest first. Art: public/gifts/<id>.svg. Prices charged come from gift_catalog (migration 0014): keep both in step. */
+/** Live gifts, cheapest first. Art: public/gifts/<id>.svg. Prices charged come from gift_catalog (migration 0015): keep both in step. */
 export const GIFTS: Gift[] = [
   { id: "rose", name: "Rose", priceCents: 100 },
   { id: "polish", name: "Nail Polish", priceCents: 300 },
