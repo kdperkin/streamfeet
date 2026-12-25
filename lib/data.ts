@@ -3,6 +3,7 @@ import { isDemo, showMockups } from "./config";
 import { demoModels, demoPhotos, demoStreams } from "./demo-data";
 import type { FeedItem, Model, Photo, Stream } from "./types";
 import { supabaseServer } from "./supabase/server";
+import { closeDeadLives } from "./dead-lives";
 import { viewerCounts } from "./livekit";
 
 /** Everything about a person that others may see. Other profile columns are private (migration 0014), so never select("*"). */
@@ -48,6 +49,7 @@ export async function getFeed(): Promise<FeedItem[]> {
     }
     return out;
   }
+  await closeDeadLives();
   const sb = await supabaseServer();
   const [{ data: streams }, { data: photos }] = await Promise.all([
     sb.from("streams").select(`*, profiles!streams_model_id_fkey!inner(${PROFILE_COLS})`).eq("status", "live").order("started_at", { ascending: false }).limit(20),

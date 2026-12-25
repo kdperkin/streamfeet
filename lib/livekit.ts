@@ -55,3 +55,9 @@ export async function viewerCounts(rooms: string[]): Promise<Record<string, numb
     return {};
   }
 }
+
+/** Which of these rooms LiveKit no longer has. Throws if LiveKit can't be reached, so nothing gets closed by mistake. */
+export async function missingRooms(rooms: string[]): Promise<string[]> {
+  const open = new Set((await new RoomServiceClient(httpUrl(), key(), secret()).listRooms(rooms)).map((r) => r.name));
+  return rooms.filter((r) => !open.has(r));
+}
