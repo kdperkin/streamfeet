@@ -50,7 +50,7 @@ export async function getFeed(): Promise<FeedItem[]> {
   }
   const sb = await supabaseServer();
   const [{ data: streams }, { data: photos }] = await Promise.all([
-    sb.from("streams").select(`*, profiles!inner(${PROFILE_COLS})`).eq("status", "live").order("started_at", { ascending: false }).limit(20),
+    sb.from("streams").select(`*, profiles!streams_model_id_fkey!inner(${PROFILE_COLS})`).eq("status", "live").order("started_at", { ascending: false }).limit(20),
     sb.from("photos").select(`*, profiles!inner(${PROFILE_COLS})`).eq("status", "approved").order("created_at", { ascending: false }).limit(40),
   ]);
   const counts = await viewerCounts((streams ?? []).map((s: any) => s.room_name));
@@ -107,7 +107,7 @@ export async function getStream(id: string): Promise<{ stream: Stream; model: Mo
     return { stream, model: demoModels.find((m) => m.id === stream.modelId)! };
   }
   const sb = await supabaseServer();
-  const { data } = await sb.from("streams").select(`*, profiles!inner(${PROFILE_COLS})`).eq("id", id).maybeSingle();
+  const { data } = await sb.from("streams").select(`*, profiles!streams_model_id_fkey!inner(${PROFILE_COLS})`).eq("id", id).maybeSingle();
   if (!data) return null;
   const counts = data.status === "live" ? await viewerCounts([data.room_name]) : {};
   return { stream: mapStream(data, counts[data.room_name]), model: mapModel((data as any).profiles) };

@@ -51,7 +51,7 @@ export default async function Admin() {
     // Photo review: show the real (private) photo with a 5-minute link so it can be checked before approving
     pending = await Promise.all(rawPending.map(async (p: any) => ({ ...p,
       img: p.storage_path ? (await db.storage.from("photos").createSignedUrl(p.storage_path, 300)).data?.signedUrl : undefined })));
-    lives = (await sb.from("streams").select("*, profiles(handle)").eq("status", "live").order("started_at", { ascending: false }).limit(50)).data ?? [];
+    lives = (await sb.from("streams").select("*, profiles!streams_model_id_fkey(handle)").eq("status", "live").order("started_at", { ascending: false }).limit(50)).data ?? [];
     const count = async (q: any) => (await q).count ?? 0;
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
     const [users, models, verified, sales] = await Promise.all([
