@@ -13,7 +13,8 @@ export async function POST(req: Request) {
   if (!me || me.role !== "model") return NextResponse.json({ error: "Models only" }, { status: 403 });
   if (!METHODS.includes(b.method) || !String(b.destination ?? "").trim())
     return NextResponse.json({ error: "Pick a payout method and enter details" }, { status: 400 });
-  await supabaseAdmin().from("profiles").update({ payout_method: b.method,
+  const { error } = await supabaseAdmin().from("profiles").update({ payout_method: b.method,
     payout_destination: String(b.destination).slice(0, 200), payouts_enabled: true }).eq("id", me.id);
+  if (error) { console.error("payout save", error.message); return NextResponse.json({ error: "Couldn't save your payout account. Try again later." }, { status: 500 }); }
   return NextResponse.json({ ok: true });
 }

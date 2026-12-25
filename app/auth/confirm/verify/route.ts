@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const sb = await supabaseServer();
   const { data, error } = await sb.auth.verifyOtp({ token_hash, type });
   if (error || !data.user) return go("/login?notice=link-expired");
-  if (type === "recovery") return go("/settings?reset=1");
+  if (type === "recovery") return go("/settings/password");
   // Only same-site paths
   if (next.startsWith("/") && !next.startsWith("//")) return go(next);
   const { data: p } = await sb.from("profiles").select("id").eq("id", data.user.id).maybeSingle();

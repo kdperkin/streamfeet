@@ -36,7 +36,7 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe }
         )}
         {isMe && (
           <div style={{ display: "flex", gap: 8 }}>
-            <Link href="/settings" className="cta ghost">Edit profile</Link>
+            <Link href="/settings/edit" className="cta ghost">Edit profile</Link>
             <Link href="/upload" className="cta ghost">+ Photo / video</Link>
             <Link href="/live/go" className="cta">Go live</Link>
           </div>

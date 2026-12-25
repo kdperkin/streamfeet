@@ -107,7 +107,7 @@ export default function Onboarding() {
         {role === "model" ? "Sign agreement and save" : "Save"}
       </button>
       {msg && <p className="muted" style={{ textAlign: "center" }}>{msg}</p>}
-      {saved && <p style={{ textAlign: "center" }}><Link href="/settings" className="cta ghost">Finish profile</Link> {role === "model" && <Link href="/live/go" className="cta">Go live</Link>}</p>}
+      {saved && <p style={{ textAlign: "center" }}><Link href="/settings/edit" className="cta ghost">Finish profile</Link> {role === "model" && <Link href="/live/go" className="cta">Go live</Link>}</p>}
     </div>
   );
 }
