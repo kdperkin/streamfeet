@@ -19,7 +19,7 @@ export async function GET() {
     const [{ data: bal }, { data: payouts }, { data: prof }] = await Promise.all([
       sb.rpc("model_balance").single(),
       sb.from("payouts").select("amount_cents, method, status, created_at, paid_at").eq("model_id", me.id).order("created_at", { ascending: false }).limit(20),
-      sb.from("profiles").select("payout_method, payouts_enabled").eq("id", me.id).single(),
+      sb.rpc("my_payout").maybeSingle<{ payout_method: string | null; payouts_enabled: boolean }>(),
     ]);
     out.earnings = bal; out.payouts = payouts ?? []; out.payoutMethod = prof?.payouts_enabled ? prof.payout_method : null;
   }
