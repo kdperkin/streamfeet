@@ -3,7 +3,7 @@
 // of the text the creator saw, so older signatures stay provable after the form changes.
 // Have a lawyer review this text before launch.
 
-export const CONSENT_VERSION = "2026-12-07.v2";
+export const CONSENT_VERSION = "2026-12-25.v4"; // v4: one checkbox for the whole list (v3 is the pending policy-pages wording)
 
 export type ConsentItem = { key: string; label: string };
 export type ConsentSection = { title: string; intro: string; items: ConsentItem[] };
@@ -11,7 +11,7 @@ export type ConsentSection = { title: string; intro: string; items: ConsentItem[
 export const CONSENT_TITLE = "Streamfeet Creator Agreement and Consent";
 
 export const CONSENT_INTRO =
-  "Please read this agreement. Tick every box and type your full legal name to sign. " +
+  "Please read this whole list. Tick the one box at the end and type your full legal name to sign. " +
   "A copy of what you signed, with the date and time, is kept on record by Streamfeet.";
 
 export const CONSENT_SECTIONS: ConsentSection[] = [
@@ -49,18 +49,32 @@ export const CONSENT_SECTIONS: ConsentSection[] = [
   },
 ];
 
-export const CONSENT_KEYS = CONSENT_SECTIONS.flatMap((s) => s.items.map((i) => i.key));
+/** The single checkbox under the list. */
+export const CONSENT_AGREE_LABEL = "I have read and agree to every item in the list above.";
+
+/** The boxes a creator must tick. One box covers the whole list, and the record says so. */
+export const CONSENT_KEYS = ["agreeAll"];
 
 /** The full form as plain text: stored with every signature so the exact wording is on record. */
 export function consentText(): string {
   return [
     `${CONSENT_TITLE} (version ${CONSENT_VERSION})`,
     CONSENT_INTRO,
-    ...CONSENT_SECTIONS.map((s) => [s.title, s.intro, ...s.items.map((i) => `[ ] ${i.label}`)].join("\n")),
+    ...CONSENT_SECTIONS.map((s) => [s.title, s.intro, ...s.items.map((i) => `- ${i.label}`)].join("\n")),
+    `[ ] ${CONSENT_AGREE_LABEL}`,
   ].join("\n\n");
 }
 
-/** Label lookup for the dashboard. */
-export const CONSENT_LABELS: Record<string, string> = Object.fromEntries(
-  CONSENT_SECTIONS.flatMap((s) => s.items.map((i) => [i.key, i.label])),
-);
+/** Label lookup for the dashboard. Item labels are for agreements signed before v4, when each item had its own box. */
+export const CONSENT_LABELS: Record<string, string> = {
+  ...Object.fromEntries(CONSENT_SECTIONS.flatMap((s) => s.items.map((i) => [i.key, i.label]))),
+  agreeAll: CONSENT_AGREE_LABEL,
+};
+
+/** What was ticked, for the CEO tables: one box for the whole list, or a count for older per-item forms. */
+export function consentSummary(boxes: Record<string, boolean> | null | undefined): string {
+  if (boxes?.agreeAll) return "✓ agreed to all";
+  const v = Object.values(boxes ?? {});
+  const ticked = v.filter(Boolean).length;
+  return `${v.length > 0 && ticked === v.length ? "✓ all " : ""}${ticked}/${v.length}`;
+}

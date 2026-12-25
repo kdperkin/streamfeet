@@ -12,12 +12,13 @@ export async function POST(req: Request) {
   const c = (b.consent ?? {}) as Record<string, unknown>;
   const signature = String(b.signatureName ?? "").trim().replace(/\s+/g, " ");
   if (isModel) {
-    if (!CONSENT_KEYS.every((k) => c[k] === true))
-      return NextResponse.json({ error: "Tick every box in the creator agreement to continue" }, { status: 400 });
-    if (signature.length < 3 || !signature.includes(" "))
-      return NextResponse.json({ error: "Type your full legal name (first and last) to sign" }, { status: 400 });
+    // Version first: a page left open from before an update gets "refresh", not "tick the box".
     if (b.consentVersion !== CONSENT_VERSION)
       return NextResponse.json({ error: "The agreement was updated. Refresh the page and sign again." }, { status: 409 });
+    if (!CONSENT_KEYS.every((k) => c[k] === true))
+      return NextResponse.json({ error: "Tick the box in the creator agreement to continue" }, { status: 400 });
+    if (signature.length < 3 || !signature.includes(" "))
+      return NextResponse.json({ error: "Type your full legal name (first and last) to sign" }, { status: 400 });
   }
   if (isDemo) return NextResponse.json({ ok: true, demo: true });
 
