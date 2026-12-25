@@ -36,9 +36,9 @@ export async function startRecording(room: string, streamId: string) {
 }
 
 /** Create the room up front so recording can start right away (no timers in serverless). */
-export async function createRoom(room: string) {
+export async function createRoom(room: string, state: RoomState) {
   const svc = new RoomServiceClient(httpUrl(), key(), secret());
-  await svc.createRoom({ name: room, emptyTimeout: 120, departureTimeout: 60 });
+  await svc.createRoom({ name: room, emptyTimeout: 120, departureTimeout: 60, metadata: JSON.stringify(state) });
 }
 
 export async function endRoom(room: string) {

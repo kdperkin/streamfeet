@@ -37,10 +37,17 @@ export type Stream = {
   replayUrl?: string;
 };
 
+/** One live with its numbers, from my_lives() in migration 0017. */
+export type LiveStats = {
+  id: string; title: string; status: Stream["status"]; started_at: string; seconds: number; access: "free" | "paid"; price_cents: number | null;
+  likes: number; viewers: number; peak_viewers: number; comments: number; new_followers: number; gifts_cents: number; gifters: number; tickets: number;
+};
+
 /** A creator's plan and usage, from my_creator_plan() in migration 0011. */
 export type CreatorPlan = {
   pro: boolean; posts: number; bytes: number;
   maxPosts: number | null; maxBytes: number;              // null = no limit
+  liveSeconds?: number; maxLiveSeconds?: number; proMaxLiveSeconds?: number; // saved lives; missing until migration 0017 is applied
   proPriceCents: number; proMaxPosts: number | null; proMaxBytes: number;
   provider: "ccbill" | "paypal" | null; status: "active" | "cancelled" | "revoked" | null; periodEnd: string | null;
 };

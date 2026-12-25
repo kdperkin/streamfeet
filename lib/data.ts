@@ -119,8 +119,8 @@ export async function getProfile(handle: string): Promise<{ model: Model; photos
     model: mapModel(p),
     photos: (photos ?? []).map((x: any) => mapPhoto(x, previewBase())),
     live: st.find((s) => s.status === "live"),
-    // The creator's 3 most recent saved lives (older ones expire, see migration 0010)
-    replays: st.filter((s) => s.status === "ready").slice(0, 3),
+    // Saved lives stay while they fit in the creator's hours (migration 0017)
+    replays: st.filter((s) => s.status === "ready"),
   };
 }
 

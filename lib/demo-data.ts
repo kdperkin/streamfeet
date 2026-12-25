@@ -102,5 +102,5 @@ export function demoConsents() {
 }
 
 /** Creator plan shown in demo mode (no keys). */
-export const DEMO_PLAN: import("./types").CreatorPlan = { pro: false, posts: 17, bytes: 212_000_000, maxPosts: 20, maxBytes: 250_000_000,
+export const DEMO_PLAN: import("./types").CreatorPlan = { pro: false, posts: 17, bytes: 212_000_000, maxPosts: 20, maxBytes: 250_000_000, liveSeconds: 6300, maxLiveSeconds: 10800, proMaxLiveSeconds: 36000,
   proPriceCents: 499, proMaxPosts: null, proMaxBytes: 5_000_000_000, provider: null, status: null, periodEnd: null };

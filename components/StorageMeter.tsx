@@ -1,6 +1,8 @@
 import type { CreatorPlan } from "@/lib/types";
 
 export const fmtBytes = (b: number) => b >= 1e9 ? `${+(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`;
+/** 5400 -> "1h 30m" */
+export const fmtHours = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`; };
 export const planFull = (p: CreatorPlan) => (p.maxPosts !== null && p.posts >= p.maxPosts) || p.bytes >= p.maxBytes;
 
 /** How much of the plan is used: one bar for storage, one for posts when posts are limited. */
@@ -21,6 +23,7 @@ export default function StorageMeter({ plan }: { plan: CreatorPlan }) {
       {plan.maxPosts !== null ? bar("Posts", plan.posts, plan.maxPosts, `${plan.posts} of ${plan.maxPosts}`)
         : <div className="row" style={{ marginTop: 10 }}><span>Posts</span><span className="muted">{plan.posts} · no limit</span></div>}
       {bar("Storage", plan.bytes, plan.maxBytes, `${fmtBytes(plan.bytes)} of ${fmtBytes(plan.maxBytes)}`)}
+      {plan.maxLiveSeconds !== undefined && bar("Saved lives", plan.liveSeconds ?? 0, plan.maxLiveSeconds, `${fmtHours(plan.liveSeconds ?? 0)} of ${fmtHours(plan.maxLiveSeconds)}`)}
     </>
   );
 }

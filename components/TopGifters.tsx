@@ -8,20 +8,22 @@ export type Gifter = { id: string; handle: string; avatarUrl: string | null; cen
 /** Who gave the most in this live. Loaded once from the server, then kept up to date from the gifts people see. */
 export function useTopGifters(streamId: string) {
   const [list, setList] = useState<Gifter[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({}); // how many of each gift, for the gift goal
   const load = useCallback(() => {
     if (!streamId) return;
-    fetch(`/api/streams/${streamId}/gifters`).then((r) => r.json()).then((j) => { if (Array.isArray(j)) setList(j); }).catch(() => {});
+    fetch(`/api/streams/${streamId}/gifters`).then((r) => r.json()).then((j) => { if (Array.isArray(j.top)) { setList(j.top); setCounts(j.counts); } }).catch(() => {});
   }, [streamId]);
   useEffect(load, [load]);
   const add = useCallback((id: string, handle: string, giftId: string, avatarUrl: string | null = null) => {
     const cents = GIFTS.find((g) => g.id === giftId)?.priceCents ?? 0;
+    setCounts((c) => ({ ...c, [giftId]: (c[giftId] ?? 0) + 1 }));
     setList((l) => {
       const old = l.find((x) => x.id === id);
       return [...l.filter((x) => x.id !== id), { id, handle, avatarUrl: avatarUrl ?? old?.avatarUrl ?? null, cents: (old?.cents ?? 0) + cents }]
         .sort((a, b) => b.cents - a.cents);
     });
   }, []);
-  return { list, load, add };
+  return { list, counts, load, add };
 }
 
 /** The three small faces at the top of the live. Tap to see the full ranking. */

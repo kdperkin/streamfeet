@@ -27,7 +27,7 @@ export async function fulfillTopup(userId: string, cents: number, ref: string) {
   return !error;
 }
 
-/** Paid live ticket (also unlocks the 7-day replay). `paidCents` (when known) must cover the price. */
+/** Paid live ticket (also unlocks the replay). `paidCents` (when known) must cover the price. */
 export async function fulfillTicket(streamId: string, userId: string, ref: string, via: Via, paidCents?: number) {
   const db = supabaseAdmin();
   if (paidCents !== undefined) {

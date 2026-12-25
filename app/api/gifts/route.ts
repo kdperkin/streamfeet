@@ -8,6 +8,7 @@ const FRIENDLY: Record<string, string> = {
   "insufficient balance": "Not enough in your wallet",
   "invalid gift or stream": "This live has ended",
   "cannot gift yourself": "You can't send gifts to yourself",
+  "gifts off": "This creator has gifts turned off",
   blocked: "You can't send gifts to this creator",
 };
 

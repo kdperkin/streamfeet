@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
-import { isDemo } from "@/lib/config";
+import { isDemo, recordingEnabled } from "@/lib/config";
 import { DEMO_PLAN } from "@/lib/demo-data";
 import { payoutLabel } from "@/lib/payout-methods";
 import { supabaseServer } from "@/lib/supabase/server";
-import { money, type CreatorPlan } from "@/lib/types";
+import { money, type CreatorPlan, type LiveStats } from "@/lib/types";
+import DeleteLive from "@/components/DeleteLive";
 import LiveAccess from "@/components/LiveAccess";
-import StorageMeter from "@/components/StorageMeter";
+import StorageMeter, { fmtHours } from "@/components/StorageMeter";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ const PHOTO_STATUS: Record<string, string> = { pending_review: "In review", appr
 const ID_STATUS: Record<string, string> = { none: "Not started", pending: "Being reviewed", verified: "Verified ✓", rejected: "Rejected, try again" };
 const SOURCE: Record<string, string> = { photo: "Photo sales", gift: "Live gifts", ticket: "Live tickets", chargeback: "Chargebacks" };
 
+const liveStatus = (s: string) => s === "live" ? "🔴 Live now" : s === "ready" ? "Saved" : s === "processing" && recordingEnabled ? "Saving" : "Not saved";
+
 /** Creator studio: money first, then what to do next. Fans get the separate fan dashboard at /dashboard. */
 export default async function CreatorDashboard() {
   const me = await getMe();
@@ -25,31 +28,37 @@ export default async function CreatorDashboard() {
 
   let earn: Earn = { pending_cents: 0, available_cents: 0, in_payout_cents: 0, paid_cents: 0 };
   let plan: CreatorPlan | null = null;
-  let rows: any[] = [], photos: any[] = [], lives: any[] = [], profile: any = {};
+  let rows: any[] = [], photos: any[] = [], lives: LiveStats[] = [], profile: any = {}, followers: number | null = null;
   if (isDemo) {
     plan = DEMO_PLAN;
     earn = { pending_cents: 3200, available_cents: 4480, in_payout_cents: 0, paid_cents: 12000 };
     rows = [{ source: "photo", amount_cents: 640, created_at: new Date().toISOString() }, { source: "gift", amount_cents: 400, created_at: new Date().toISOString() }];
     photos = [{ id: "p1", caption: "Beach day", status: "approved", price_cents: 800 }, { id: "p2", caption: "New set", status: "pending_review", price_cents: 1200 }];
-    lives = [{ id: "s1", title: "Sunday soles", status: "ready", started_at: new Date().toISOString(), likes_count: 312, gifts_cents: 4500, access: "paid", price_cents: 500 },
-      { id: "s2", title: "Pedicure day", status: "ready", started_at: new Date(Date.now() - 86400000).toISOString(), likes_count: 120, gifts_cents: 1200, access: "free", price_cents: null }];
+    lives = [
+      { id: "s1", title: "Sunday soles", status: "ready", started_at: new Date().toISOString(), seconds: 3900, access: "paid", price_cents: 500, likes: 312, viewers: 84, peak_viewers: 41, comments: 126, new_followers: 9, gifts_cents: 4500, gifters: 7, tickets: 22 },
+      { id: "s2", title: "Pedicure day", status: "ready", started_at: new Date(Date.now() - 86400000).toISOString(), seconds: 2400, access: "free", price_cents: null, likes: 120, viewers: 53, peak_viewers: 19, comments: 48, new_followers: 4, gifts_cents: 1200, gifters: 3, tickets: 0 },
+    ];
+    followers = 128;
     profile = { id_verification_status: "verified", content_consent_at: new Date().toISOString(), payout_method: "paxum" };
   } else {
     const sb = await supabaseServer();
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
-    const [e, r, ph, lv, p, pl, pay] = await Promise.all([
+    const [e, r, ph, lv, p, pl, pay, fo] = await Promise.all([
       sb.rpc("model_balance"),
       sb.from("earnings").select("source, amount_cents, created_at").eq("model_id", me.id).gte("created_at", since).order("created_at", { ascending: false }).limit(1000),
       sb.from("photos").select("id, caption, status, price_cents").eq("model_id", me.id).order("created_at", { ascending: false }).limit(30),
-      sb.from("streams").select("id, title, status, started_at, likes_count, gifts_cents, access, price_cents").eq("model_id", me.id).in("status", ["live", "processing", "ready"]).order("started_at", { ascending: false }).limit(3),
+      sb.rpc("my_lives", { p_limit: 100 }),
       sb.from("profiles").select("id_verification_status, content_consent_at").eq("id", me.id).maybeSingle(),
       sb.rpc("my_creator_plan"),
       sb.from("payout_accounts").select("method").eq("user_id", me.id).maybeSingle(),
+      sb.rpc("follower_count", { p_creator: me.id }),
     ]);
     plan = pl.data ?? null;
     earn = (Array.isArray(e.data) ? e.data[0] : e.data) ?? earn;
-    rows = r.data ?? []; photos = ph.data ?? []; lives = lv.data ?? []; profile = { ...p.data, payout_method: pay.data?.method };
+    rows = r.data ?? []; photos = ph.data ?? []; lives = lv.data ?? []; followers = fo.data ?? null; profile = { ...p.data, payout_method: pay.data?.method };
   }
+  const lives30 = lives.filter((l) => +new Date(l.started_at) > Date.now() - 30 * 86400000);
+  const sum = (k: "seconds" | "viewers" | "new_followers" | "likes") => lives30.reduce((a, l) => a + l[k], 0);
   const n = (v: unknown) => Number(v ?? 0);
   const total30 = rows.reduce((a, x) => a + x.amount_cents, 0);
   const week = rows.filter((x) => +new Date(x.created_at) > Date.now() - 7 * 86400000).reduce((a, x) => a + x.amount_cents, 0);
@@ -124,15 +133,23 @@ export default async function CreatorDashboard() {
       </div>
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>My 3 most recent lives</h2>
-        <p className="muted">Your 3 newest lives stay on your profile. Make each one free, or lock it and set a price.</p>
+        <div className="row"><h2 style={{ margin: 0 }}>My lives</h2><Link href="/settings/live" className="muted">Live settings</Link></div>
+        <div className="live-stats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
+          <span><b>{fmtHours(sum("seconds"))}</b>Live time</span><span><b>{sum("viewers").toLocaleString()}</b>Viewers</span>
+          <span><b>{sum("likes").toLocaleString()}</b>Likes</span><span><b>{sum("new_followers").toLocaleString()}</b>New followers</span>
+        </div>
+        <p className="muted">Last 30 days{followers !== null ? ` · ${followers.toLocaleString()} followers in total` : ""}. {plan?.maxLiveSeconds
+          ? `You can keep ${fmtHours(plan.maxLiveSeconds)} of saved lives. When you go over, the oldest are deleted first.` : ""}{!isDemo && !recordingEnabled ? " Saving lives isn't switched on yet." : ""}</p>
         {lives.map((l) => (
-          <div key={l.id} style={{ padding: "8px 0", borderTop: "1px solid var(--line)" }}>
-            <div className="row">
-              <span>{l.status === "live" ? "🔴 " : ""}{l.title || "Untitled"} · {day(l.started_at)}</span>
-              <span className="muted">{l.likes_count} likes · {money(l.gifts_cents ?? 0)}</span>
+          <div key={l.id} style={{ padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+            <div className="row"><b>{l.title || "Untitled"}</b><span className={`status ${l.status === "ready" ? "ok" : ""}`}>{liveStatus(l.status)}</span></div>
+            <div className="muted">{day(l.started_at)} · {fmtHours(l.seconds)}{l.access === "paid" && l.tickets ? ` · ${l.tickets} tickets sold` : ""}</div>
+            <div className="live-stats">
+              <span><b>{l.viewers.toLocaleString()}</b>Viewers</span><span><b>{l.peak_viewers.toLocaleString()}</b>Most at once</span><span><b>{l.new_followers.toLocaleString()}</b>New followers</span>
+              <span><b>{l.likes.toLocaleString()}</b>Likes</span><span><b>{l.comments.toLocaleString()}</b>Comments</span><span><b>{money(l.gifts_cents)}</b>Gifts from {l.gifters}</span>
             </div>
-            <LiveAccess id={l.id} access={l.access ?? "free"} priceCents={l.price_cents} />
+            {(l.status === "live" || l.status === "ready") && <LiveAccess id={l.id} access={l.access} priceCents={l.price_cents} />}
+            {l.status === "ready" && <DeleteLive id={l.id} />}
           </div>
         ))}
         {lives.length === 0 && <p className="muted">No lives yet.</p>}

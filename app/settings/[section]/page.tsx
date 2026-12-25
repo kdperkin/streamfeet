@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Art";
 import FollowButton from "@/components/FollowButton";
+import LiveSettingsForm from "@/components/LiveSettingsForm";
 import PayoutAccount from "@/components/PayoutAccount";
 import { Head, type Me, send, Toggle, useMe } from "@/components/SettingsUI";
 import type { UserSettings } from "@/lib/settings";
@@ -21,6 +22,7 @@ const SECTIONS: Record<string, [string, "all" | "creator", (p: P) => React.React
   following: ["Following", "all", Following],
   blocked: ["Blocked accounts", "all", Blocked],
   payouts: ["Payouts", "creator", Payouts],
+  live: ["Live settings", "creator", () => <LiveSettingsForm />],
   verification: ["Verification", "creator", Verification],
   posts: ["Your posts", "creator", Posts],
 };

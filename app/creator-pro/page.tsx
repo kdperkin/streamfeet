@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import StorageMeter, { fmtBytes } from "@/components/StorageMeter";
+import StorageMeter, { fmtBytes, fmtHours } from "@/components/StorageMeter";
 import { signInToBuy } from "@/lib/signin";
 import { money, type CreatorPlan } from "@/lib/types";
 import { usePayMethods } from "@/lib/usePayMethods";
@@ -60,11 +60,11 @@ export default function CreatorPro() {
       {!plan.pro && (
         <div className="card" style={{ background: "linear-gradient(135deg, rgba(209,6,127,.35), rgba(123,47,247,.35))" }}>
           <div style={{ fontSize: 36, fontWeight: 900 }}>{price}<span className="muted" style={{ fontWeight: 400 }}> a month</span></div>
-          <p>✓ {plan.proMaxPosts === null ? "No limit on photos and videos" : `Up to ${plan.proMaxPosts} posts`}<br />✓ {fmtBytes(plan.proMaxBytes)} of storage, up from {fmtBytes(plan.maxBytes)}<br />✓ Keep 80% of every sale, same as now</p>
+          <p>✓ {plan.proMaxPosts === null ? "No limit on photos and videos" : `Up to ${plan.proMaxPosts} posts`}<br />✓ {fmtBytes(plan.proMaxBytes)} of storage, up from {fmtBytes(plan.maxBytes)}<br />{plan.proMaxLiveSeconds !== undefined && <>✓ {fmtHours(plan.proMaxLiveSeconds)} of saved lives, up from {fmtHours(plan.maxLiveSeconds!)}<br /></>}✓ Keep 80% of every sale, same as now</p>
           {(pay.card || pay.demo) && <button className="cta full" disabled={busy} onClick={() => send("POST", "ccbill")}>💳 Subscribe with card</button>}
           {pay.paypal && <button className={`cta full${pay.card ? " ghost" : ""}`} disabled={busy} onClick={() => send("POST", "paypal")}>Subscribe with PayPal</button>}
           {off && <p>Subscriptions open once payments are switched on.</p>}
-          <p className="muted" style={{ marginBottom: 0 }}>{price} is charged today and then every month until you cancel. Cancel any time on this page and keep Pro until the month you paid for ends. Your posts are never deleted if you stop.</p>
+          <p className="muted" style={{ marginBottom: 0 }}>{price} is charged today and then every month until you cancel. Cancel any time on this page and keep Pro until the month you paid for ends. If you stop, your posts are never deleted, but saved lives over the free limit are, oldest first.</p>
         </div>
       )}
 
@@ -75,7 +75,7 @@ export default function CreatorPro() {
               <p style={{ marginTop: 0 }}>Renews {day(plan.periodEnd)}.</p>
               {!confirm ? <button className="cta ghost" onClick={() => setConfirm(true)}>Cancel subscription</button> : (
                 <>
-                  <p>You'll keep Pro until {day(plan.periodEnd)}. After that you can't add posts while you're over the free limits, but nothing is deleted.</p>
+                  <p>You'll keep Pro until {day(plan.periodEnd)}. After that you can't add posts while you're over the free limits, but no posts are deleted. Saved lives over the free limit are deleted, oldest first.</p>
                   <div className="row"><button className="cta" onClick={() => setConfirm(false)}>Keep Pro</button>
                     <button className="cta ghost" disabled={busy} onClick={() => send("DELETE")}>{plan.provider === "ccbill" ? "Cancel at CCBill" : "Yes, cancel"}</button></div>
                 </>
