@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { isDemo } from "@/lib/config";
 import { DEMO_PLAN } from "@/lib/demo-data";
+import { payoutLabel } from "@/lib/payout-methods";
 import { supabaseServer } from "@/lib/supabase/server";
 import { money, type CreatorPlan } from "@/lib/types";
 import LiveAccess from "@/components/LiveAccess";
@@ -14,7 +15,6 @@ type Earn = { pending_cents: number; available_cents: number; in_payout_cents: n
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const PHOTO_STATUS: Record<string, string> = { pending_review: "In review", approved: "Live", rejected: "Rejected", removed: "Removed" };
 const ID_STATUS: Record<string, string> = { none: "Not started", pending: "Being reviewed", verified: "Verified ✓", rejected: "Rejected, try again" };
-const METHOD: Record<string, string> = { paxum: "Paxum", ach: "US bank (ACH)", bank_wire: "Bank wire", crypto_usdc: "USDC wallet" };
 const SOURCE: Record<string, string> = { photo: "Photo sales", gift: "Live gifts", ticket: "Live tickets", chargeback: "Chargebacks" };
 
 /** Creator studio: money first, then what to do next. Fans get the separate fan dashboard at /dashboard. */
@@ -44,11 +44,11 @@ export default async function CreatorDashboard() {
       sb.from("streams").select("id, title, status, started_at, likes_count, gifts_cents, access, price_cents").eq("model_id", me.id).in("status", ["live", "processing", "ready"]).order("started_at", { ascending: false }).limit(3),
       sb.from("profiles").select("id_verification_status, content_consent_at").eq("id", me.id).maybeSingle(),
       sb.rpc("my_creator_plan"),
-      sb.rpc("my_payout").maybeSingle<{ payout_method: string | null }>(),
+      sb.from("payout_accounts").select("method").eq("user_id", me.id).maybeSingle(),
     ]);
     plan = pl.data ?? null;
     earn = (Array.isArray(e.data) ? e.data[0] : e.data) ?? earn;
-    rows = r.data ?? []; photos = ph.data ?? []; lives = lv.data ?? []; profile = { ...p.data, payout_method: pay.data?.payout_method };
+    rows = r.data ?? []; photos = ph.data ?? []; lives = lv.data ?? []; profile = { ...p.data, payout_method: pay.data?.method };
   }
   const n = (v: unknown) => Number(v ?? 0);
   const total30 = rows.reduce((a, x) => a + x.amount_cents, 0);
@@ -76,8 +76,8 @@ export default async function CreatorDashboard() {
         </div>
         <Link href="/wallet" className="cta full">Withdraw</Link>
         <p className="muted" style={{ marginBottom: 0 }}>
-          {profile.payout_method ? `Paid to ${METHOD[profile.payout_method] ?? profile.payout_method}. ` : "Add a payout method to withdraw. "}
-          Paxum, US bank (ACH), bank wire or USDC · $20 minimum · <Link href="/settings/payouts" style={{ textDecoration: "underline" }}>Change</Link>
+          {profile.payout_method ? `Paid to ${payoutLabel(profile.payout_method)}. ` : "Add a payout method to withdraw. "}
+          PayPal, Paxum, US bank (ACH), bank wire or USDC · $20 minimum · <Link href="/settings/payouts" style={{ textDecoration: "underline" }}>Change</Link>
         </p>
       </div>
 

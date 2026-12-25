@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { money } from "@/lib/types";
 import { usePayMethods } from "@/lib/usePayMethods";
+import PayPicker, { PROVIDER_NAME, topupProviders, type Provider } from "@/components/PayPicker";
+import { payoutLabel } from "@/lib/payout-methods";
 import { signInToBuy } from "@/lib/signin";
 
 type Txn = { kind: string; amount_cents: number; note: string; created_at: string };
@@ -13,26 +15,27 @@ type W = {
   payouts?: Payout[]; payoutMethod?: string | null;
 };
 const TOPUPS = [1000, 2500, 5000, 10000, 25000];
-const METHOD: Record<string, string> = { paxum: "Paxum", ach: "US bank (ACH)", bank_wire: "Bank wire", crypto_usdc: "USDC wallet" };
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 export default function Wallet() {
   const [w, setW] = useState<W | null>(null);
   const [msg, setMsg] = useState("");
-  const [via, setVia] = useState<"ccbill" | "paypal">("ccbill");
+  const [via, setVia] = useState<Provider | null>(null);
   const pay = usePayMethods();
-  useEffect(() => { if (pay.paypal && !pay.card) setVia("paypal"); }, [pay.paypal, pay.card]);
+  const options = topupProviders(pay);
+  const provider = via ?? options[0] ?? "ccbill";
   const load = () => fetch("/api/wallet").then((r) => { if (r.status === 401) { signInToBuy(); return null; } return r.json(); }).then((j) => j && setW(j));
   useEffect(() => {
     load();
-    const p = new URLSearchParams(location.search).get("paypal");
+    const q = new URLSearchParams(location.search), p = q.get("paypal"), c = q.get("crypto");
+    if (c) setMsg(c === "sent" ? "Thanks! Crypto takes a few minutes to confirm. Your coins show up here by themselves." : "Crypto checkout cancelled.");
     if (p) setMsg({ success: "PayPal payment received. Your balance is updated.", pending: "PayPal is still processing your payment. Your balance updates when it clears.",
       cancelled: "PayPal checkout cancelled.", failed: "PayPal payment didn't go through. You weren't charged." }[p] ?? "");
   }, []);
 
   const topup = async (cents: number) => {
     const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ topupCents: cents, provider: via }) });
+      body: JSON.stringify({ topupCents: cents, provider }) });
     if (r.status === 401) return signInToBuy();
     const j = await r.json();
     if (j.url) location.href = j.url;
@@ -72,16 +75,16 @@ export default function Wallet() {
           {w.payoutMethod ? (
             <>
               <button className="cta full" onClick={withdraw} disabled={e.available_cents < 2000 || e.in_payout_cents > 0}>
-                Withdraw {money(e.available_cents)} to {METHOD[w.payoutMethod] ?? w.payoutMethod}
+                Withdraw {money(e.available_cents)} to {payoutLabel(w.payoutMethod)}
               </button>
-              <p className="muted">Minimum $20. New earnings unlock after 7 days to cover chargebacks. <Link href="/onboarding" style={{ textDecoration: "underline" }}>Change payout method</Link></p>
+              <p className="muted">Minimum $20. New earnings unlock after 7 days to cover chargebacks. <Link href="/settings/payouts" style={{ textDecoration: "underline" }}>Change payout method</Link></p>
             </>
-          ) : <Link href="/onboarding" className="cta full">Add payout details to withdraw</Link>}
+          ) : <Link href="/settings/payouts" className="cta full">Add payout details to withdraw</Link>}
           {(w.payouts ?? []).length > 0 && <h2 style={{ marginTop: 16 }}>Withdrawals</h2>}
           {(w.payouts ?? []).map((p, i) => (
-            <div key={i} className="txn"><span>{METHOD[p.method] ?? p.method}<br /><span className="muted">{day(p.created_at)}</span></span>
+            <div key={i} className="txn"><span>{payoutLabel(p.method)}<br /><span className="muted">{day(p.created_at)}</span></span>
               <span style={{ textAlign: "right" }}>{money(p.amount_cents)}<br />
-                <span className={`status${p.status === "paid" ? " ok" : ""}`}>{p.status === "requested" ? "Processing" : p.status === "paid" ? "Paid" : "Returned"}</span></span></div>
+                <span className={`status${p.status === "paid" ? " ok" : ""}`}>{p.status === "requested" ? "Processing" : p.status === "sending" ? "On its way" : p.status === "paid" ? "Paid" : "Returned"}</span></span></div>
           ))}
         </div>
       )}
@@ -89,13 +92,9 @@ export default function Wallet() {
       <div className="card">
         <h2>{e ? "Spending balance" : "My balance"}</h2>
         <div style={{ fontSize: 36, fontWeight: 900, margin: "4px 0" }}>{money(w.balanceCents)}</div>
-        <p className="muted" style={{ marginTop: 0 }}>Use it to send gifts during lives. Paid securely through {via === "paypal" ? "PayPal" : "CCBill"}.</p>
-        {pay.paypal && (
-          <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-            <button className={`cta${via === "ccbill" ? "" : " ghost"}`} onClick={() => setVia("ccbill")}>💳 Card</button>
-            <button className={`cta${via === "paypal" ? "" : " ghost"}`} onClick={() => setVia("paypal")}>PayPal</button>
-          </div>
-        )}
+        <p className="muted" style={{ marginTop: 0 }}>Use it to send gifts during lives. Paid securely through {PROVIDER_NAME[provider]}.</p>
+        <PayPicker options={options} value={provider} onPick={setVia} />
+        {provider === "crypto" && <p className="muted">Pay with Bitcoin, USDC and more. Send the exact amount shown, or your coins can be delayed.</p>}
         <div className="topups">
           {TOPUPS.map((c) => <button key={c} className="cta ghost" onClick={() => topup(c)}>+{money(c)}</button>)}
         </div>

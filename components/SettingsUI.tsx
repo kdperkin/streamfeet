@@ -6,7 +6,7 @@ export type Post = { id: string; caption: string; price_cents: number; status: s
 export type Me = {
   error?: string; needsOnboarding?: boolean; demo?: boolean; email: string; handle: string; displayName: string; bio: string;
   avatarUrl: string | null; role: string; idStatus: string; consented: boolean;
-  payoutMethod: string | null; payoutDestination: string | null; photos: Post[];
+  payoutMethod: string | null; payoutDestination: string | null; payoutConnected?: boolean; photos: Post[];
 };
 export const send = (url: string, body: unknown, method = "POST"): Promise<any> =>
   fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json())

@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { fulfillPayPal, reverseSale } from "@/lib/fulfill";
 import { endRenewals, revokePro, syncPayPalPro } from "@/lib/creator-pro";
+import { recordPayoutStatus, syncPayoutItem } from "@/lib/paypal-payouts";
 import { cancelPayPalSubscription, decodeItem, paypalEnabled, paypalRef, subscriptionOfSale, verifyPayPalWebhook } from "@/lib/paypal";
 
 /**
  * PayPal developer dashboard → your app → Webhooks → https://YOUR-SITE/api/paypal/webhook
  * Events: PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.REFUNDED, PAYMENT.CAPTURE.REVERSED
  * Creator Pro: BILLING.SUBSCRIPTION.ACTIVATED / CANCELLED / SUSPENDED / EXPIRED, PAYMENT.SALE.COMPLETED / REFUNDED / REVERSED
+ * Creator payouts: PAYMENT.PAYOUTS-ITEM.* (all of them) and PAYMENT.PAYOUTSBATCH.DENIED
  * Copy the webhook's ID into PAYPAL_WEBHOOK_ID. Unverified calls are rejected.
  */
 export async function POST(req: Request) {
@@ -25,6 +27,12 @@ export async function POST(req: Request) {
     const captureId = up?.split("/").pop() || r.id;
     if (captureId) await reverseSale(paypalRef(captureId));
   }
+
+  // Creator payouts: our payout id travels as sender_batch_id. An error here answers 500, so PayPal retries.
+  if (event.event_type?.startsWith("PAYMENT.PAYOUTS-ITEM."))
+    await syncPayoutItem(String(r.payout_item_id));
+  if (event.event_type === "PAYMENT.PAYOUTSBATCH.DENIED")
+    await recordPayoutStatus(r.batch_header?.sender_batch_header?.sender_batch_id, "DENIED", r.batch_header?.payout_batch_id ?? null);
 
   // Creator Pro: a monthly payment or a status change. The subscription is always re-read from PayPal.
   if (event.event_type === "BILLING.SUBSCRIPTION.ACTIVATED") await syncPayPalPro(String(r.id));
