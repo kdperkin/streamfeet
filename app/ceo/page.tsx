@@ -13,6 +13,8 @@ import IdReview from "@/components/IdReview";
 import Link from "next/link";
 import { fmtDate, listConsents } from "@/lib/consent-records";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { closeDeadLives } from "@/lib/dead-lives";
+import { platformEarnings, type PlatformEarnings } from "@/lib/platform-earnings";
 import { serverKeyWorks } from "@/lib/setup";
 import { money } from "@/lib/types";
 
@@ -25,6 +27,7 @@ export default async function Admin() {
   let reports: any[] = [], pending: any[] = [], payouts: any[] = [], ids: any[] = [], lives: any[] = [];
   let stats = { users: 0, models: 0, verified: 0, live: 0, sales30: 0 };
   let keyOk = true, shortCrypto: any[] = [];
+  let share: PlatformEarnings | null = null;
   const canSend = isDemo || paypalPayoutsEnabled();
   if (isDemo) {
     reports = [{ id: "r1", target_type: "photo", reason: "stolen_content", details: "This is my photo from IG", created_at: new Date().toISOString() }];
@@ -32,10 +35,13 @@ export default async function Admin() {
     ids = [{ id: "v1", handle: "newmodel22", created_at: new Date().toISOString() }];
     payouts = [{ id: "po1", amount_cents: 42480, method: "paypal", status: "requested", destination: "rosie@example.com", created_at: new Date().toISOString(), profiles: { handle: "rosiesoles" } }];
     lives = [{ id: "s1", title: "Sunday soles", started_at: new Date(Date.now() - 25 * 60000).toISOString(), likes_count: 312, gifts_cents: 4500, price_cents: null, profiles: { handle: "rosiesoles" } }];
+    share = { spent: 100000, creators: 80000, ours: 20000, ours30: 9000, gifts: 60000, tickets: 25000, photos: 15000 };
     stats = { users: 128, models: 14, verified: 9, live: 1, sales30: 182000 };
   } else {
     if (!(await adminAccess()).ok) return <AdminGate />;
     keyOk = await serverKeyWorks();
+    share = await platformEarnings().catch((e) => { console.error("platform earnings", e); return null; });
+    await closeDeadLives();
     const sb = supabaseAdmin(); // password-only CEO login has no Supabase user, so use the server key
     reports = (await sb.from("reports").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(100)).data ?? [];
     // ID photos: private bucket, 5-minute signed links
@@ -86,6 +92,18 @@ export default async function Admin() {
         <div className="mini"><b>{stats.verified}/{stats.models}</b><span className="muted">Models verified</span></div>
         <div className="mini"><b style={{ color: stats.live ? "var(--live)" : undefined }}>{stats.live}</b><span className="muted">Live now</span></div>
         <div className="mini"><b>{money(stats.sales30)}</b><span className="muted">Top-ups, 30 days</span></div>
+      </div>
+      <div className="card">
+        <div className="muted">Streamfeet's share (20%)</div>
+        {share ? <>
+          <div style={{ fontSize: 40, fontWeight: 900, margin: "2px 0 8px" }}>{money(share.ours)}</div>
+          <div className="row" style={{ gap: 8 }}>
+            <div className="mini"><b>{money(share.ours30)}</b><span className="muted">Last 30 days</span></div>
+            <div className="mini"><b>{money(share.spent)}</b><span className="muted">Fans spent</span></div>
+            <div className="mini"><b>{money(share.creators)}</b><span className="muted">Creators earned</span></div>
+          </div>
+          <p className="muted" style={{ marginBottom: 0 }}>Fans spent: gifts {money(share.gifts)} · live tickets {money(share.tickets)} · photos and videos {money(share.photos)}</p>
+        </> : <p className="muted" style={{ marginBottom: 0 }}>Couldn't load the totals. Refresh the page to try again.</p>}
       </div>
       <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-start", marginBottom: 12 }}>
         <a href="#lives" className="cta ghost" style={{ marginTop: 0 }}>Lives ({lives.length})</a>
