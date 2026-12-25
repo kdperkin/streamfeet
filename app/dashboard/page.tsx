@@ -27,9 +27,9 @@ export default async function FanDashboard() {
     const [w, pur, tix, tx, live] = await Promise.all([
       sb.from("wallets").select("balance_cents").eq("user_id", me.id).maybeSingle(),
       sb.from("purchases").select("created_at, photos(id, caption, preview_path, profiles(handle))").eq("buyer_id", me.id).order("created_at", { ascending: false }).limit(12),
-      sb.from("stream_tickets").select("created_at, streams(id, title, profiles(handle))").eq("user_id", me.id).order("created_at", { ascending: false }).limit(10),
+      sb.from("stream_tickets").select("created_at, streams(id, title, profiles!streams_model_id_fkey(handle))").eq("user_id", me.id).order("created_at", { ascending: false }).limit(10),
       sb.from("wallet_txns").select("kind, amount_cents, note, created_at").eq("user_id", me.id).order("created_at", { ascending: false }).limit(5),
-      sb.from("streams").select("id, title, profiles(handle)").eq("status", "live").order("started_at", { ascending: false }).limit(10),
+      sb.from("streams").select("id, title, profiles!streams_model_id_fkey(handle)").eq("status", "live").order("started_at", { ascending: false }).limit(10),
     ]);
     balance = w.data?.balance_cents ?? 0;
     unlocked = pur.data ?? []; tickets = tix.data ?? []; txns = tx.data ?? []; liveNow = live.data ?? [];
