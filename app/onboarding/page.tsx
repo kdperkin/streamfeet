@@ -34,7 +34,8 @@ export default function Onboarding() {
     if (j.error) return setMsg(j.error);
     // Came here from a Buy button: fans go straight back to finish buying.
     const next = safeNext(new URLSearchParams(location.search).get("next"));
-    if (next && role === "buyer") { location.href = next; return; }
+    // Everyone else who picked fan is done here: open their fan dashboard.
+    if (role === "buyer") { setMsg("Saved. Opening your account..."); location.href = next ?? "/dashboard"; return; }
     setSaved(true); setMsg(j.demo ? "Saved (demo mode)." : j.handle ? `Saved. Your handle is @${j.handle}.` : "Saved.");
   };
   const verifyId = async () => {
