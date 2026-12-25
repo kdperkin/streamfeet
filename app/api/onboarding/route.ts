@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isDemo } from "@/lib/config";
 import { CONSENT_KEYS, CONSENT_VERSION, consentText } from "@/lib/consent";
+import { friendlyDbError, toHandle, withSuffix } from "@/lib/handle";
 import { moderateText } from "@/lib/moderation";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 
@@ -28,15 +29,28 @@ export async function POST(req: Request) {
   const dob = new Date(b.birthdate);
   const adult = new Date(); adult.setFullYear(adult.getFullYear() - 18);
   if (isNaN(+dob) || dob > adult) return NextResponse.json({ error: "You must be 18+" }, { status: 400 });
-  if (!moderateText(`${b.handle} ${b.bio ?? ""}`).allowed) return NextResponse.json({ error: "Handle or bio not allowed" }, { status: 400 });
+  if (!moderateText(`${b.displayName ?? ""} ${b.handle ?? ""} ${b.bio ?? ""}`).allowed) return NextResponse.json({ error: "Handle or bio not allowed" }, { status: 400 });
 
-  const handle = String(b.handle).toLowerCase();
-  const { error } = await sb.from("profiles").upsert({
-    id: user.id, handle, display_name: b.displayName ?? b.handle,
-    bio: b.bio ?? "", role: isModel ? "model" : "buyer",
-    birthdate: b.birthdate, age_confirmed_at: new Date().toISOString(),
-  });
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  // People type a name ("Kevo Gravey"); we store it as the display name and make a valid handle from it.
+  const typed = String(b.displayName ?? b.handle ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+  if (!typed) return NextResponse.json({ error: "Enter a name" }, { status: 400 });
+  const base = toHandle(String(b.handle ?? typed));
+  const { data: mine } = await sb.from("profiles").select("handle").eq("id", user.id).maybeSingle();
+  let handle = mine?.handle ?? base; // keep an existing handle when re-saving
+  let error: { code?: string; message?: string } | null = null;
+  for (let i = 0; i < 5; i++) {
+    ({ error } = await sb.from("profiles").upsert({
+      id: user.id, handle, display_name: typed,
+      bio: b.bio ?? "", role: isModel ? "model" : "buyer",
+      birthdate: b.birthdate, age_confirmed_at: new Date().toISOString(),
+    }));
+    if (error?.code !== "23505" || !/handle/.test(error.message ?? "")) break;
+    handle = withSuffix(base); // name taken: try kevo_gravey_4821 and so on
+  }
+  if (error) {
+    console.error("onboarding profile save failed", error);
+    return NextResponse.json({ error: friendlyDbError(error) }, { status: 400 });
+  }
   const db = supabaseAdmin();
   await db.from("wallets").upsert({ user_id: user.id }, { ignoreDuplicates: true });
 
@@ -55,9 +69,9 @@ export async function POST(req: Request) {
         ip_address: (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip"),
         user_agent: req.headers.get("user-agent"),
       });
-      if (e) return NextResponse.json({ error: `Could not save your signed agreement: ${e.message}` }, { status: 500 });
+      if (e) { console.error("consent save failed", e); return NextResponse.json({ error: "Couldn't save your signed agreement. Please try again." }, { status: 500 }); }
       await db.from("profiles").update({ content_consent_at: new Date().toISOString(), consent_version: CONSENT_VERSION }).eq("id", user.id);
     }
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, handle });
 }

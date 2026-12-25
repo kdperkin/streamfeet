@@ -20,6 +20,6 @@ export async function PATCH(req: Request) {
   if (b.bio !== undefined) patch.bio = String(b.bio).slice(0, 300);
   if (!moderateText(Object.values(patch).join(" ")).allowed) return NextResponse.json({ error: "That text isn't allowed" }, { status: 400 });
   const { error } = await sb.from("profiles").update(patch).eq("id", user.id);
-  if (error) return NextResponse.json({ error: error.code === "23505" ? "That handle is taken" : error.message }, { status: 400 });
+  if (error) return NextResponse.json({ error: error.code === "23505" ? "That handle is taken" : "Couldn't save. Please try again." }, { status: 400 });
   return NextResponse.json({ ok: true });
 }
