@@ -277,3 +277,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
 .gift-anim { display: inline-block; animation: gift-bounce 1.2s ease-in-out infinite; }
 @keyframes gift-bounce { 0%,100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-6px) scale(1.15) rotate(-6deg); } 60% { transform: translateY(0) scale(1.05) rotate(4deg); } }
 @media (prefers-reduced-motion: reduce) { .gift-anim { animation: none; } }
+
+/* CEO bar: shown while the owner views the app as a fan or creator */
+.ceo-bar { position: absolute; left: 0; right: 0; bottom: 64px; height: 38px; z-index: 20; display: flex; align-items: center;
+  justify-content: space-between; gap: 8px; padding: 0 14px; font-size: 13px; background: #17121f; border-top: 1px solid var(--line); }
+.ceo-bar a, .ceo-bar button { color: #22e5ff; font-weight: 700; padding: 8px 0; }
+.app:has(.ceo-bar) { --nav-h: 102px; } /* 64px menu + 38px bar, so every screen makes room */
+.app:has(.ceo-bar) .nav { height: 64px; }
