@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { GIFTS, money, type Gift } from "@/lib/types";
+import GiftIcon from "./GiftIcon";
 
 export default function GiftSheet({ onSend, onClose, balanceCents }:
   { onSend: (g: Gift) => void; onClose: () => void; balanceCents: number }) {
@@ -14,7 +15,7 @@ export default function GiftSheet({ onSend, onClose, balanceCents }:
         <div className="gift-grid">
           {GIFTS.map((g) => (
             <button key={g.id} className={`gift${sel.id === g.id ? " sel" : ""}`} onClick={() => setSel(g)}>
-              <span className="e">{g.emoji}</span>{g.name}<b>{money(g.priceCents)}</b>
+              <span className="e"><GiftIcon gift={g} /></span>{g.name}<b>{money(g.priceCents)}</b>
             </button>
           ))}
         </div>

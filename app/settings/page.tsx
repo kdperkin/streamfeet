@@ -134,6 +134,7 @@ export default function Settings() {
 
           <div className="card">
             <div className="row"><h2 style={{ margin: 0 }}>My photos</h2><Link href="/upload" className="cta" style={{ marginTop: 0 }}>+ Upload</Link></div>
+            <Link href="/creator-pro" className="list-btn">Storage &amp; Creator Pro</Link>
             {me.photos.length === 0 && <p className="muted">No photos yet.</p>}
             {me.photos.map((p) => (
               <div key={p.id} className="txn">

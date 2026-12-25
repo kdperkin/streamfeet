@@ -98,6 +98,9 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--p
 .gift:active, .gift.sel { background: #262633; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .list-btn { display: block; width: 100%; text-align: left; padding: 14px 4px; border-bottom: 1px solid var(--line); }
+.meter { height: 8px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; margin-top: 6px; }
+.meter > div { height: 100%; border-radius: 99px; background: var(--pink); }
+.meter > div.hot { background: var(--live); }
 .muted { color: var(--muted); font-size: 13px; }
 
 /* ---------- Go live ---------- */
@@ -269,6 +272,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
   .card { box-shadow: none; }
   .page h1 { background: none; }
 }
+
+/* Mockup gift animation (until real GIFs are in public/gifts/) */
+.gift-anim { display: inline-block; animation: gift-bounce 1.2s ease-in-out infinite; }
+@keyframes gift-bounce { 0%,100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-6px) scale(1.15) rotate(-6deg); } 60% { transform: translateY(0) scale(1.05) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .gift-anim { animation: none; } }
 
 /* CEO bar: shown while the owner views the app as a fan or creator */
 .ceo-bar { position: absolute; left: 0; right: 0; bottom: 64px; height: 38px; z-index: 20; display: flex; align-items: center;

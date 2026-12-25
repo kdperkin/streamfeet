@@ -16,7 +16,8 @@ export type Photo = {
   priceCents: number;
   likes: number;
   hue: number;          // demo placeholder art
-  previewUrl?: string;  // real blurred preview
+  previewUrl?: string;  // real blurred preview (unblurred when free)
+  mediaType?: "photo" | "video";
   sample?: boolean;     // mockup post shown on the live site: not for sale, no real likes
 };
 
@@ -29,11 +30,19 @@ export type Stream = {
   endedAt?: string;
   expiresAt?: string;
   likes: number;
-  viewers: number;
+  viewers?: number; // live viewer count; undefined when we have no real number
   access: "free" | "paid";
   priceCents?: number;
   hue: number;
   replayUrl?: string;
+};
+
+/** A creator's plan and usage, from my_creator_plan() in migration 0011. */
+export type CreatorPlan = {
+  pro: boolean; posts: number; bytes: number;
+  maxPosts: number | null; maxBytes: number;              // null = no limit
+  proPriceCents: number; proMaxPosts: number | null; proMaxBytes: number;
+  provider: "ccbill" | "paypal" | null; status: "active" | "cancelled" | "revoked" | null; periodEnd: string | null;
 };
 
 export type FeedItem =

@@ -12,7 +12,7 @@ export default function CeoViewButton({ view, label, className }: { view: CeoVie
     if (r?.status === 401) { location.href = "/ceo/login"; return; }
     const j = await r?.json().catch(() => null);
     if (!j?.ok) { setBusy(false); setErr(j?.error ?? "Couldn't reach the server"); return; }
-    location.href = "/dashboard";
+    location.href = view === "creator" ? "/creator" : "/dashboard";
   };
   return (
     <>

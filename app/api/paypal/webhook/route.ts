@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { fulfillPayPal, reverseSale } from "@/lib/fulfill";
-import { decodeItem, paypalEnabled, paypalRef, verifyPayPalWebhook } from "@/lib/paypal";
+import { endRenewals, revokePro, syncPayPalPro } from "@/lib/creator-pro";
+import { cancelPayPalSubscription, decodeItem, paypalEnabled, paypalRef, subscriptionOfSale, verifyPayPalWebhook } from "@/lib/paypal";
 
 /**
  * PayPal developer dashboard → your app → Webhooks → https://YOUR-SITE/api/paypal/webhook
  * Events: PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.REFUNDED, PAYMENT.CAPTURE.REVERSED
+ * Creator Pro: BILLING.SUBSCRIPTION.ACTIVATED / CANCELLED / SUSPENDED / EXPIRED, PAYMENT.SALE.COMPLETED / REFUNDED / REVERSED
  * Copy the webhook's ID into PAYPAL_WEBHOOK_ID. Unverified calls are rejected.
  */
 export async function POST(req: Request) {
@@ -22,6 +24,16 @@ export async function POST(req: Request) {
     const up: string | undefined = r.links?.find((l: any) => l.rel === "up")?.href;
     const captureId = up?.split("/").pop() || r.id;
     if (captureId) await reverseSale(paypalRef(captureId));
+  }
+
+  // Creator Pro: a monthly payment or a status change. The subscription is always re-read from PayPal.
+  if (event.event_type === "BILLING.SUBSCRIPTION.ACTIVATED") await syncPayPalPro(String(r.id));
+  if (event.event_type === "PAYMENT.SALE.COMPLETED" && r.billing_agreement_id) await syncPayPalPro(String(r.billing_agreement_id));
+  if (["BILLING.SUBSCRIPTION.CANCELLED", "BILLING.SUBSCRIPTION.SUSPENDED", "BILLING.SUBSCRIPTION.EXPIRED"].includes(event.event_type))
+    await endRenewals("paypal", String(r.id));
+  if (event.event_type === "PAYMENT.SALE.REFUNDED" || event.event_type === "PAYMENT.SALE.REVERSED") {
+    const sub = r.billing_agreement_id ?? (await subscriptionOfSale(String(r.sale_id ?? r.id)));
+    if (sub && (await revokePro("paypal", sub))) await cancelPayPalSubscription(sub); // and stop billing them
   }
   return NextResponse.json({ ok: true });
 }

@@ -9,7 +9,7 @@ type Phase = "preview" | "starting" | "live" | "ended";
 
 /**
  * The one-button studio. Model opens this on their phone, sees the selfie camera,
- * taps GO LIVE. Recording starts automatically and is saved to their profile for 7 days.
+ * taps GO LIVE. Recording starts automatically and is kept while it is one of their 3 newest lives.
  */
 export default function GoLive({ demo, canPublish, handle }: { demo: boolean; canPublish: boolean; handle: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -123,7 +123,7 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
           <div style={{ fontSize: 56 }}>🎉</div>
           <h1>Great stream!</h1>
           <p className="muted">{mmss} live · ♥ {likes.toLocaleString()} likes · {viewers} viewers</p>
-          <p>Your replay is saved to your profile for <b>7 days</b>, then deleted automatically.</p>
+          <p>Your <b>3 newest lives</b> stay on your profile. Older ones are deleted automatically.</p>
           <Link href={`/u/${handle}`} className="cta">View my profile</Link>
           <div><button className="cta ghost" onClick={() => { setSecs(0); setLikes(0); setViewers(0); setPhase("preview"); }}>Go live again</button></div>
         </div>
@@ -162,8 +162,8 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
           ? <button className="go-btn end" onClick={end}>END</button>
           : <button className="go-btn" onClick={goLive} disabled={phase === "starting"}>{phase === "starting" ? "…" : "GO LIVE"}</button>}
         <span className="muted" style={{ textShadow: "0 1px 3px #000", color: "#ddd" }}>
-          {phase === "live" ? `${access === "paid" ? `Paid live · $${price} to join · ` : ""}Recording · saved to your profile for 7 days`
-            : access === "paid" ? `Fans pay $${price} to join. You keep $${(price * 0.8).toFixed(2)} each.` : "Your live is recorded and kept on your profile for 7 days"}
+          {phase === "live" ? `${access === "paid" ? `Paid live · $${price} to join · ` : ""}Recording · your 3 newest lives stay on your profile`
+            : access === "paid" ? `Fans pay $${price} to join. You keep $${(price * 0.8).toFixed(2)} each.` : "Your live is recorded. Your 3 newest lives stay on your profile"}
         </span>
       </div>
       {demo && <div className="demo-flag">DEMO · camera preview only</div>}

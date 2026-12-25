@@ -3,7 +3,7 @@ import { isDemo } from "@/lib/config";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 /**
- * Deletes replay video files older than 7 days. Run hourly (vercel.json cron or any scheduler):
+ * Deletes replay videos that are no longer one of a creator's 3 newest lives. Run daily (vercel.json cron or any scheduler):
  *   GET /api/cron/expire-replays  with header  Authorization: Bearer $CRON_SECRET
  * The database also flips status to "expired" every 15 min via pg_cron, so expired replays
  * disappear from profiles even if this job is late.

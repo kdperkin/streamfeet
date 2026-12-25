@@ -3,6 +3,7 @@ import { isDemo, showMockups } from "./config";
 import { demoModels, demoPhotos, demoStreams } from "./demo-data";
 import type { FeedItem, Model, Photo, Stream } from "./types";
 import { supabaseServer } from "./supabase/server";
+import { viewerCounts } from "./livekit";
 
 const hueFrom = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 
@@ -10,14 +11,14 @@ function mapModel(p: any): Model {
   return { id: p.id, handle: p.handle, displayName: p.display_name || p.handle, bio: p.bio,
     avatarHue: hueFrom(p.id), avatarUrl: p.avatar_url, verified: p.id_verification_status === "verified" };
 }
-function mapStream(s: any): Stream {
+function mapStream(s: any, viewers?: number): Stream {
   return { id: s.id, modelId: s.model_id, title: s.title, status: s.status, startedAt: s.started_at,
     endedAt: s.ended_at ?? undefined, access: s.access ?? "free", priceCents: s.price_cents ?? undefined, expiresAt: s.expires_at ?? undefined, likes: s.likes_count,
-    viewers: 0, hue: hueFrom(s.id) };
+    viewers, hue: hueFrom(s.id) };
 }
 function mapPhoto(p: any, previewBase: string): Photo {
   return { id: p.id, modelId: p.model_id, caption: p.caption, priceCents: p.price_cents, likes: p.likes_count,
-    hue: hueFrom(p.id), previewUrl: p.preview_path ? `${previewBase}/${p.preview_path}` : undefined };
+    hue: hueFrom(p.id), previewUrl: p.preview_path ? `${previewBase}/${p.preview_path}` : undefined, mediaType: p.media_type ?? "photo" };
 }
 /** Mockup creators on the live site: labelled "Mockup", no ID badge, no fake counts, nothing for sale, no fake lives. */
 const liveMockupModel = (m: Model): Model => ({ ...m, verified: false, mockup: true });
@@ -49,7 +50,8 @@ export async function getFeed(): Promise<FeedItem[]> {
     sb.from("streams").select("*, profiles!inner(*)").eq("status", "live").order("started_at", { ascending: false }).limit(20),
     sb.from("photos").select("*, profiles!inner(*)").eq("status", "approved").order("created_at", { ascending: false }).limit(40),
   ]);
-  const live = (streams ?? []).map((s: any) => ({ kind: "live" as const, stream: mapStream(s), model: mapModel(s.profiles) }));
+  const counts = await viewerCounts((streams ?? []).map((s: any) => s.room_name));
+  const live = (streams ?? []).map((s: any) => ({ kind: "live" as const, stream: mapStream(s, counts[s.room_name]), model: mapModel(s.profiles) }));
   const ph = (photos ?? []).map((p: any) => ({ kind: "photo" as const, photo: mapPhoto(p, previewBase()), model: mapModel(p.profiles) }));
   const out: FeedItem[] = [];
   while (live.length || ph.length) {
@@ -90,8 +92,8 @@ export async function getProfile(handle: string): Promise<{ model: Model; photos
     model: mapModel(p),
     photos: (photos ?? []).map((x: any) => mapPhoto(x, previewBase())),
     live: st.find((s) => s.status === "live"),
-    // Belt and braces: hide anything past its 7-day expiry even before the cron runs
-    replays: st.filter((s) => s.status === "ready" && s.expiresAt && Date.parse(s.expiresAt) > now),
+    // The creator's 3 most recent saved lives (older ones expire, see migration 0010)
+    replays: st.filter((s) => s.status === "ready").slice(0, 3),
   };
 }
 
@@ -104,5 +106,6 @@ export async function getStream(id: string): Promise<{ stream: Stream; model: Mo
   const sb = await supabaseServer();
   const { data } = await sb.from("streams").select("*, profiles!inner(*)").eq("id", id).maybeSingle();
   if (!data) return null;
-  return { stream: mapStream(data), model: mapModel((data as any).profiles) };
+  const counts = data.status === "live" ? await viewerCounts([data.room_name]) : {};
+  return { stream: mapStream(data, counts[data.room_name]), model: mapModel((data as any).profiles) };
 }
