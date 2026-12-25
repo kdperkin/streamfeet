@@ -1,7 +1,11 @@
+import { adminAccess } from "@/lib/admin-access";
 import { getMe } from "@/lib/auth";
 import { isDemo } from "@/lib/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import AdminActions from "@/components/AdminActions";
+import AdminGate from "@/components/AdminGate";
+import CeoSignOut from "@/components/CeoSignOut";
+import CeoViewButton from "@/components/CeoViewButton";
 import IdReview from "@/components/IdReview";
 import Link from "next/link";
 import { fmtDate, listConsents } from "@/lib/consent-records";
@@ -26,10 +30,9 @@ export default async function Admin() {
     lives = [{ id: "s1", title: "Sunday soles", started_at: new Date(Date.now() - 25 * 60000).toISOString(), likes_count: 312, gifts_cents: 4500, price_cents: null, profiles: { handle: "rosiesoles" } }];
     stats = { users: 128, models: 14, verified: 9, live: 1, sales30: 182000 };
   } else {
-    const me = await getMe();
-    if (me?.role !== "admin") return <div className="page"><h1>Admins only</h1></div>;
+    if (!(await adminAccess()).ok) return <AdminGate />;
     keyOk = await serverKeyWorks();
-    const sb = await supabaseServer();
+    const sb = supabaseAdmin(); // password-only CEO login has no Supabase user, so use the server key
     reports = (await sb.from("reports").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(100)).data ?? [];
     // ID photos: private bucket, 5-minute signed links
     const db = supabaseAdmin();
@@ -57,7 +60,15 @@ export default async function Admin() {
   const consents = (await listConsents(5)) ?? [];
   return (
     <div className="page">
-      <h1>CEO dashboard</h1>
+      <div className="row"><h1 style={{ margin: 0 }}>CEO dashboard</h1><CeoSignOut /></div>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>See the app as</h2>
+        <p className="muted">Opens your own fan or creator account. No login needed. Tap ← CEO to come back.</p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <CeoViewButton view="fan" label="👀 Fan" className="cta" />
+          <CeoViewButton view="creator" label="🎥 Creator" className="cta" />
+        </div>
+      </div>
       {!keyOk && (
         <div className="card" style={{ borderColor: "var(--live)" }}>
           <h2 style={{ margin: 0, color: "var(--live)" }}>Setup problem: server key is wrong</h2>

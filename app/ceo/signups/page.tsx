@@ -1,3 +1,4 @@
+import AdminGate from "@/components/AdminGate";
 import Link from "next/link";
 import { isDemo } from "@/lib/config";
 import { fmtDate } from "@/lib/consent-records";
@@ -15,7 +16,7 @@ const stage = (s: Signup) =>
 export default async function Signups({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
   const all = await listSignups();
-  if (!all) return <div className="page"><h1>Admins only</h1><p className="muted">Log in with the admin account.</p></div>;
+  if (!all) return <AdminGate next="/ceo/signups" />;
   const now = Date.now(), day = 864e5;
   const since = (ms: number) => all.filter((s) => now - Date.parse(s.signed_up_at) < ms).length;
   const needle = q.trim().toLowerCase();

@@ -1,3 +1,4 @@
+import AdminGate from "@/components/AdminGate";
 import Link from "next/link";
 import { consentSummary } from "@/lib/consent";
 import { fmtDate, listConsentDocs, listConsents } from "@/lib/consent-records";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** CEO dashboard: every signed creator agreement, newest first. Read-only; kept for legal records. */
 export default async function Consents() {
   const rows = await listConsents();
-  if (!rows) return <div className="page"><h1>Admins only</h1></div>;
+  if (!rows) return <AdminGate next="/ceo/consents" />;
   const docs = (await listConsentDocs()) ?? [];
   return (
     <div className="page">
