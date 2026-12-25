@@ -27,7 +27,7 @@ async function accessToken() {
   return cached.token;
 }
 
-async function pp(path: string, init: RequestInit & { idem?: string } = {}) {
+export async function pp(path: string, init: RequestInit & { idem?: string } = {}) {
   const headers: Record<string, string> = { authorization: `Bearer ${await accessToken()}`, "content-type": "application/json" };
   if (init.idem) headers["PayPal-Request-Id"] = init.idem; // makes retries safe
   const r = await fetch(`${paypalApi()}${path}`, { ...init, cache: "no-store", headers });

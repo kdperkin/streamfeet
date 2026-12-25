@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { money } from "@/lib/types";
+import PayPicker, { topupProviders, type Provider } from "@/components/PayPicker";
 import { usePayMethods } from "@/lib/usePayMethods";
 
 const AMOUNTS = [1000, 2500, 5000, 10000]; // $10 minimum per load
@@ -10,7 +11,9 @@ export default function CoinTopup() {
   const pay = usePayMethods();
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(0);
-  const via = pay.card ? "ccbill" : "paypal";
+  const [picked, setPicked] = useState<Provider | null>(null);
+  const options = topupProviders(pay);
+  const via = picked ?? options[0] ?? "ccbill";
   const load = async (cents: number) => {
     setMsg(""); setBusy(cents);
     const r = await fetch("/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ topupCents: cents, provider: via }) });
@@ -20,9 +23,10 @@ export default function CoinTopup() {
     else if (j.demo) setMsg(`Demo mode: ${money(cents)} added.`);
     else setMsg(j.error ?? "Couldn't start checkout");
   };
-  const off = !pay.demo && !pay.card && !pay.paypal;
+  const off = !pay.demo && !options.length;
   return (
     <>
+      <PayPicker options={options} value={via} onPick={setPicked} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginTop: 10 }}>
         {AMOUNTS.map((c) => (
           <button key={c} className="cta" style={{ marginTop: 0, justifyContent: "center", padding: "10px 0" }} disabled={off || !!busy} onClick={() => load(c)}>

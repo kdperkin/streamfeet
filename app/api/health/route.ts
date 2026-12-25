@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { isDemo, liveEnabled, recordingEnabled } from "@/lib/config";
 import { paymentsEnabled } from "@/lib/payments";
+import { nowPaymentsEnabled } from "@/lib/nowpayments";
 import { paypalEnabled } from "@/lib/paypal";
+import { paypalPayoutsEnabled } from "@/lib/paypal-payouts";
 import { serverKeyWorks } from "@/lib/setup";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +20,8 @@ export async function GET() {
     live: liveEnabled,
     liveRecording: recordingEnabled,
     paypal: !isDemo && paypalEnabled(),
+    paypalPayouts: !isDemo && paypalPayoutsEnabled(),
+    crypto: !isDemo && nowPaymentsEnabled(),
     card: paymentsEnabled(),
   });
 }

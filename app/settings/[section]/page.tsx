@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Art";
+import PayoutAccount from "@/components/PayoutAccount";
 import { Head, type Me, send, Toggle, useMe } from "@/components/SettingsUI";
 import type { UserSettings } from "@/lib/settings";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -211,26 +212,11 @@ function Blocked() {
 }
 
 function Payouts({ me, setMe }: P) {
-  const [pay, setPay] = useState({ method: me.payoutMethod ?? "paxum", destination: me.payoutDestination ?? "" });
-  const [msg, setMsg] = useState("");
-  const save = async () => {
-    const j = await send("/api/payout-details", pay);
-    setMsg(j.error ?? "Payout account saved ✓");
-    if (!j.error) setMe({ ...me, payoutMethod: pay.method, payoutDestination: pay.destination });
-  };
   return (
     <>
-      <p className="muted">Where your withdrawals are sent. Paxum is the most common for creators.</p>
-      <label className="set-field"><span>Payout method</span>
-        <select value={pay.method} onChange={(e) => setPay({ method: e.target.value, destination: e.target.value === me.payoutMethod ? me.payoutDestination ?? "" : "" })}>
-          <option value="paxum">Paxum</option><option value="ach">US bank (ACH)</option>
-          <option value="bank_wire">Bank wire</option><option value="crypto_usdc">USDC wallet</option>
-        </select></label>
-      <label className="set-field"><span>{pay.method === "paxum" ? "Your Paxum account email" : pay.method === "crypto_usdc" ? "USDC wallet address" : "Routing and account number"}</span>
-        <input value={pay.destination} autoCapitalize="none" autoCorrect="off" onChange={(e) => setPay({ ...pay, destination: e.target.value })} /></label>
-      {pay.method === "paxum" && <p className="muted">No Paxum yet? Sign up free at <a href="https://www.paxum.com" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>paxum.com</a>, then enter the email you used.</p>}
-      <button className="cta full" onClick={save}>Save payout account</button>
-      <Note text={msg} />
+      <p className="muted">Where your withdrawals are sent. Only you and Streamfeet can see this.</p>
+      <PayoutAccount method={me.payoutMethod} destination={me.payoutDestination} connected={me.payoutConnected}
+        onSaved={(method, destination) => setMe({ ...me, payoutMethod: method, payoutDestination: destination, payoutConnected: false })} />
       <Link href="/wallet" className="cta ghost full">Go to my earnings</Link>
     </>
   );

@@ -25,7 +25,7 @@ export default function Settings() {
       ? ["For creators", [
         { icon: "📊", label: "Creator studio", href: "/creator", keys: "earnings dashboard sales" },
         { icon: "🖼️", label: "Your posts", href: "/settings/posts", value: String(me.photos.length), keys: "photos videos delete upload" },
-        { icon: "🏦", label: "Payouts", href: "/settings/payouts", value: me.payoutMethod ? "Connected" : "Not set", keys: "bank paxum money withdraw" },
+        { icon: "🏦", label: "Payouts", href: "/settings/payouts", value: me.payoutMethod ? "Connected" : "Not set", keys: "bank paypal paxum money withdraw" },
         { icon: "🪪", label: "Verification", href: "/settings/verification", value: ID_VALUE[me.idStatus] ?? ID_VALUE.none, keys: "id 18+ agreement" },
         { icon: "⭐", label: "Creator Pro and storage", href: "/creator-pro", keys: "subscription space plan" },
       ]]

@@ -4,6 +4,9 @@ import { isDemo } from "@/lib/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import AdminActions from "@/components/AdminActions";
 import AdminGate from "@/components/AdminGate";
+import PayoutActions from "@/components/PayoutActions";
+import { isEmail, payoutLabel } from "@/lib/payout-methods";
+import { paypalPayoutsEnabled } from "@/lib/paypal-payouts";
 import CeoSignOut from "@/components/CeoSignOut";
 import CeoViewButton from "@/components/CeoViewButton";
 import IdReview from "@/components/IdReview";
@@ -21,12 +24,13 @@ const ago = (iso: string) => { const m = Math.max(1, Math.round((Date.now() - ne
 export default async function Admin() {
   let reports: any[] = [], pending: any[] = [], payouts: any[] = [], ids: any[] = [], lives: any[] = [];
   let stats = { users: 0, models: 0, verified: 0, live: 0, sales30: 0 };
-  let keyOk = true;
+  let keyOk = true, shortCrypto: any[] = [];
+  const canSend = isDemo || paypalPayoutsEnabled();
   if (isDemo) {
     reports = [{ id: "r1", target_type: "photo", reason: "stolen_content", details: "This is my photo from IG", created_at: new Date().toISOString() }];
     pending = [{ id: "p9", caption: "New set", price_cents: 1200, profiles: { handle: "rosiesoles" } }];
     ids = [{ id: "v1", handle: "newmodel22", created_at: new Date().toISOString() }];
-    payouts = [{ id: "po1", amount_cents: 42480, method: "paxum", destination: "rosie@example.com", created_at: new Date().toISOString(), profiles: { handle: "rosiesoles" } }];
+    payouts = [{ id: "po1", amount_cents: 42480, method: "paypal", status: "requested", destination: "rosie@example.com", created_at: new Date().toISOString(), profiles: { handle: "rosiesoles" } }];
     lives = [{ id: "s1", title: "Sunday soles", started_at: new Date(Date.now() - 25 * 60000).toISOString(), likes_count: 312, gifts_cents: 4500, price_cents: null, profiles: { handle: "rosiesoles" } }];
     stats = { users: 128, models: 14, verified: 9, live: 1, sales30: 182000 };
   } else {
@@ -41,7 +45,8 @@ export default async function Admin() {
     const sign = async (p: string | null) => p ? (await db.storage.from("id-docs").createSignedUrl(p, 300)).data?.signedUrl : undefined;
     ids = await Promise.all(subs.map(async (r: any) => ({ id: r.id, created_at: r.created_at, handle: r.profiles?.handle,
       front: await sign(r.front_path), back: await sign(r.back_path), selfie: await sign(r.selfie_path) })));
-    payouts = (await sb.from("payouts").select("*, profiles(handle)").eq("status", "requested").order("created_at").limit(100)).data ?? [];
+    payouts = (await sb.from("payouts").select("*, profiles(handle)").in("status", ["requested", "sending"]).order("created_at").limit(100)).data ?? [];
+    shortCrypto = (await sb.from("crypto_topups").select("id, cents, payment_id, profiles(handle)").eq("status", "partially_paid").order("created_at", { ascending: false }).limit(20)).data ?? [];
     const rawPending = (await sb.from("photos").select("*, profiles(handle)").eq("status", "pending_review").order("created_at").limit(100)).data ?? [];
     // Photo review: show the real (private) photo with a 5-minute link so it can be checked before approving
     pending = await Promise.all(rawPending.map(async (p: any) => ({ ...p,
@@ -129,15 +134,22 @@ export default async function Admin() {
         </div>
       ))}
       <h2 id="payouts">Payouts to approve ({payouts.length})</h2>
-      <p className="muted">To approve: send the money in Paxum, your bank or your wallet app, then tap Mark paid. Return to balance gives the money back to the model.</p>
+      <p className="muted">{canSend ? "PayPal: tap Send with PayPal and you're done. Others: send" : "Send"} the money yourself (PayPal, Paxum, bank or wallet app), then tap Mark paid. Return to balance gives it back to the model.</p>
       {payouts.map((p) => (
         <div className="card" key={p.id}>
           <div className="row"><b>@{p.profiles?.handle}</b><b>${(p.amount_cents / 100).toFixed(2)}</b></div>
-          <p className="muted">{p.method} → {p.destination}</p>
-          <AdminActions kind="payout" id={p.id} actions={[["paid", "Mark paid"], ["reject", "Return to balance"]]} />
+          <p className="muted">{payoutLabel(p.method)} → {p.method === "paypal" && !isEmail(p.destination) ? `connected account ${p.destination}` : p.destination}{p.status === "sending" ? " · on its way" : ""}</p>
+          <PayoutActions id={p.id} method={p.method} status={p.status} canSend={canSend} />
         </div>
       ))}
       {payouts.length === 0 && <p className="muted">No payouts waiting.</p>}
+      {shortCrypto.length > 0 && (
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Crypto sent short ({shortCrypto.length})</h2>
+          <p className="muted">These fans sent less than the price, so no coins were added. Look the payment up in NOWPayments to refund it or accept it.</p>
+          {shortCrypto.map((t) => <div className="row" key={t.id}><span>@{t.profiles?.handle} · payment {t.payment_id}</span><b>{money(t.cents)}</b></div>)}
+        </div>
+      )}
       <h2 id="photos">Photos to verify ({pending.length})</h2>
       <p className="muted">Check: feet only, from a verified model, nobody else in frame, nothing stolen or illegal. Tap a photo to open it full size.</p>
       {pending.map((p) => (
