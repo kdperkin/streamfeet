@@ -125,6 +125,9 @@ input, select, textarea { font: inherit; color: var(--text); background: var(--p
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
 .check { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; font-size: 14px; line-height: 1.35; }
 .check input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--pink); }
+.terms { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.4; }
+.terms li { padding: 4px 0; }
+.check.agree { margin: 14px 0 8px; padding: 12px; border: 1px solid var(--pink); border-radius: 12px; }
 .status { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: #2a2a36; }
 .status.ok { background: rgba(52,211,153,.15); color: var(--ok); }
 h1 { font-size: 22px; margin: 4px 0 14px; }

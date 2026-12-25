@@ -1,6 +1,6 @@
 import AdminGate from "@/components/AdminGate";
 import Link from "next/link";
-import { CONSENT_KEYS } from "@/lib/consent";
+import { consentSummary } from "@/lib/consent";
 import { fmtDate, listConsentDocs, listConsents } from "@/lib/consent-records";
 import ConsentDocUpload from "@/components/ConsentDocUpload";
 
@@ -19,21 +19,18 @@ export default async function Consents() {
       <p className="noprint"><a className="cta" href="/api/admin/consents/export">⬇ Download all (CSV)</a></p>
       <div className="card" style={{ overflowX: "auto" }}>
         <table className="consent-table">
-          <thead><tr><th>Signed</th><th>Creator</th><th>Signed name</th><th>Version</th><th>Boxes</th><th></th></tr></thead>
+          <thead><tr><th>Signed</th><th>Creator</th><th>Signed name</th><th>Version</th><th>Agreed</th><th></th></tr></thead>
           <tbody>
-            {rows.map((r) => {
-              const ticked = CONSENT_KEYS.filter((k) => r.checkboxes?.[k]).length;
-              return (
-                <tr key={r.id}>
-                  <td>{fmtDate(r.signed_at)}</td>
-                  <td>@{r.handle}</td>
-                  <td>{r.signature_name}</td>
-                  <td>{r.form_version}</td>
-                  <td>{ticked === CONSENT_KEYS.length ? "✓ all " : ""}{ticked}/{Object.keys(r.checkboxes ?? {}).length || CONSENT_KEYS.length}</td>
-                  <td><Link href={`/ceo/consents/${r.id}`}>View</Link></td>
-                </tr>
-              );
-            })}
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{fmtDate(r.signed_at)}</td>
+                <td>@{r.handle}</td>
+                <td>{r.signature_name}</td>
+                <td>{r.form_version}</td>
+                <td>{consentSummary(r.checkboxes)}</td>
+                <td><Link href={`/ceo/consents/${r.id}`}>View</Link></td>
+              </tr>
+            ))}
           </tbody>
         </table>
         {rows.length === 0 && <p className="muted">No signed agreements yet.</p>}
