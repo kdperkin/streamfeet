@@ -23,9 +23,11 @@ export async function GET() {
   const { data: photos } = p.role === "model"
     ? await sb.from("photos").select("id, caption, price_cents, status, likes_count").eq("model_id", user.id).neq("status", "removed").order("created_at", { ascending: false })
     : { data: [] };
+  const { data: acct } = p.role === "model"
+    ? await sb.from("payout_accounts").select("method, destination, connected").eq("user_id", user.id).maybeSingle() : { data: null };
   return NextResponse.json({
     email: user.email, handle: p.handle, displayName: p.display_name, bio: p.bio, avatarUrl: p.avatar_url, role: p.role,
     idStatus: p.id_verification_status, consented: !!p.content_consent_at,
-    payoutMethod: p.payouts_enabled ? p.payout_method : null, payoutDestination: p.payout_destination, photos: photos ?? [],
+    payoutMethod: acct?.method ?? null, payoutDestination: acct?.destination ?? null, payoutConnected: !!acct?.connected, photos: photos ?? [],
   });
 }

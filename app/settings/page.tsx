@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import PayoutAccount from "@/components/PayoutAccount";
 import { money } from "@/lib/types";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -8,7 +9,7 @@ type Photo = { id: string; caption: string; price_cents: number; status: string;
 type Me = {
   error?: string; needsOnboarding?: boolean; demo?: boolean; email: string; handle: string; displayName: string; bio: string;
   avatarUrl: string | null; role: string; idStatus: string; consented: boolean;
-  payoutMethod: string | null; payoutDestination: string | null; photos: Photo[];
+  payoutMethod: string | null; payoutDestination: string | null; payoutConnected?: boolean; photos: Photo[];
 };
 const ID_LABEL: Record<string, [string, boolean]> = {
   verified: ["Verified ✓", true], pending: ["In review", false], rejected: ["Not approved", false], none: ["Not started", false],
@@ -21,7 +22,6 @@ const post = (url: string, body: unknown, method = "POST") =>
 export default function Settings() {
   const [me, setMe] = useState<Me | null>(null);
   const [form, setForm] = useState({ handle: "", displayName: "", bio: "" });
-  const [pay, setPay] = useState({ method: "paxum", destination: "" });
   const [msg, setMsg] = useState<Record<string, string>>({});
   const [avatar, setAvatar] = useState<string | null>(null);
   const [newPw, setNewPw] = useState("");
@@ -34,7 +34,6 @@ export default function Settings() {
       setMe(m);
       if (!m.error) {
         setForm({ handle: m.handle, displayName: m.displayName, bio: m.bio });
-        setPay({ method: m.payoutMethod ?? "paxum", destination: m.payoutDestination ?? "" });
         setAvatar(m.avatarUrl);
       }
     });
@@ -54,11 +53,6 @@ export default function Settings() {
     const fd = new FormData(); fd.set("file", f);
     const j = await fetch("/api/profile/avatar", { method: "POST", body: fd }).then((r) => r.json());
     note("profile", j.error ?? "Photo updated ✓");
-  };
-  const savePayout = async () => {
-    const j = await post("/api/payout-details", pay);
-    note("pay", j.error ?? "Payout account saved ✓");
-    if (!j.error) setMe({ ...me, payoutMethod: pay.method, payoutDestination: pay.destination });
   };
   const verifyId = () => { location.href = "/verify"; };
   const removePhoto = async (id: string) => {
@@ -108,17 +102,9 @@ export default function Settings() {
           <div className="card">
             <div className="row"><h2 style={{ margin: 0 }}>Payout account</h2>
               <span className={`status${me.payoutMethod ? " ok" : ""}`}>{me.payoutMethod ? "Connected ✓" : "Not set"}</span></div>
-            <p className="muted">Where your withdrawals are sent. Paxum is the most common for creators.</p>
-            <select value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>
-              <option value="paxum">Paxum</option><option value="ach">US bank (ACH)</option>
-              <option value="bank_wire">Bank wire</option><option value="crypto_usdc">USDC wallet</option>
-            </select>
-            <div style={{ height: 8 }} />
-            <input value={pay.destination} onChange={(e) => setPay({ ...pay, destination: e.target.value })}
-              placeholder={pay.method === "paxum" ? "Your Paxum account email" : pay.method === "crypto_usdc" ? "USDC wallet address" : "Routing + account number"} />
-            {pay.method === "paxum" && <p className="muted">No Paxum yet? Sign up free at <a href="https://www.paxum.com" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>paxum.com</a>, then enter the email you used.</p>}
-            <button className="cta full" onClick={savePayout}>Save payout account</button>
-            {msg.pay && <p className="muted">{msg.pay}</p>}
+            <p className="muted">Where your withdrawals are sent. Only you and Streamfeet can see this.</p>
+            <PayoutAccount method={me.payoutMethod} destination={me.payoutDestination} connected={me.payoutConnected}
+              onSaved={(method, destination) => setMe({ ...me, payoutMethod: method, payoutDestination: destination, payoutConnected: false })} />
             <Link href="/wallet" className="cta ghost full">Go to my earnings</Link>
           </div>
 

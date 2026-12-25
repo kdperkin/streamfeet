@@ -163,6 +163,23 @@ PayPal runs next to CCBill and writes to the same ledger (refs are stored as `pa
 
 Code: `lib/paypal.ts` (PayPal API), `lib/fulfill.ts` (shared with CCBill), `app/api/paypal/return`, `app/api/paypal/webhook`.
 
+### Paying creators with PayPal
+
+Run `supabase/migrations/0012_crypto_topups_paypal_payouts.sql` first. It also moves payout accounts out of the public `profiles` table into `payout_accounts`.
+
+- Creators pick PayPal under Settings → Payout account and enter their PayPal email. In `/ceo` you send it from PayPal and tap **Mark paid**. This works with no extra setup.
+- `PAYPAL_PAYOUTS=on` adds **Send with PayPal** in `/ceo`. PayPal must first enable Payouts for your business account, and the account needs a balance. Add the webhook events `PAYMENT.PAYOUTS-ITEM.*` and `PAYMENT.PAYOUTSBATCH.DENIED`. A payout PayPal couldn't deliver goes back to the creator's balance.
+- `PAYPAL_CONNECT=on` adds **Connect PayPal** for creators. In the PayPal app turn on "Log in with PayPal", ask for the PayPal account ID, and set the return URL to `https://YOUR-SITE/api/paypal/connect/callback`. PayPal reviews this, which can take a few weeks.
+- With `PAYPAL_MODE=sandbox` both stay off on the live site, so test money can't settle real earnings.
+
+## NOWPayments setup (crypto top-ups)
+
+Fans pick **Crypto** when they load coins and pay on NOWPayments' page. Coins arrive once the payment is `finished`, once per top-up, for the amount saved when checkout started. Short payments add no coins and are listed in `/ceo`.
+
+1. Run migration 0012.
+2. account.nowpayments.io: add a payout wallet, create an API key, and generate an IPN secret.
+3. Vercel (server only): `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`. Redeploy. The webhook address is sent with every payment, so there is nothing to register.
+
 ## ⚠️ Before launch (important)
 
 - **Payments.** Payments use CCBill, which accepts adult-adjacent merchants (Stripe restricts them). CCBill approval takes an application and review, and its high-risk fees are higher than standard card processing, so check their quote. Segpay is a drop-in alternative: all payment code is in `lib/payments.ts`, `app/api/checkout`, `app/api/ccbill/webhook`.
