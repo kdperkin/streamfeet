@@ -269,3 +269,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c
   .card { box-shadow: none; }
   .page h1 { background: none; }
 }
+
+/* CEO bar: shown while the owner views the app as a fan or creator */
+.ceo-bar { position: absolute; left: 0; right: 0; bottom: var(--nav-h); height: 38px; z-index: 20; display: flex; align-items: center;
+  justify-content: space-between; gap: 8px; padding: 0 14px; font-size: 13px; background: #17121f; border-top: 1px solid var(--line); }
+.ceo-bar a, .ceo-bar button { color: #22e5ff; font-weight: 700; padding: 8px 0; }
+.app:has(.ceo-bar) .page, .app:has(.ceo-bar) .feed { height: calc(100dvh - var(--nav-h) - 38px); }

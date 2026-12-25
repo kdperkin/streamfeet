@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import AgeGate from "@/components/AgeGate";
 import BottomNav from "@/components/BottomNav";
+import CeoBar from "@/components/CeoBar";
 import { getMe } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <div className="app">
           {children}
+          <CeoBar />
           <BottomNav meHandle={me?.handle} />
         </div>
         <AgeGate />

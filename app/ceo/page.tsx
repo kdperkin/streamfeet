@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import AdminActions from "@/components/AdminActions";
 import AdminGate from "@/components/AdminGate";
 import CeoSignOut from "@/components/CeoSignOut";
+import CeoViewButton from "@/components/CeoViewButton";
 import IdReview from "@/components/IdReview";
 import Link from "next/link";
 import { fmtDate, listConsents } from "@/lib/consent-records";
@@ -60,6 +61,14 @@ export default async function Admin() {
   return (
     <div className="page">
       <div className="row"><h1 style={{ margin: 0 }}>CEO dashboard</h1><CeoSignOut /></div>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>See the app as</h2>
+        <p className="muted">Opens your own fan or creator account. No login needed. Tap ← CEO to come back.</p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <CeoViewButton view="fan" label="👀 Fan" className="cta" />
+          <CeoViewButton view="creator" label="🎥 Creator" className="cta" />
+        </div>
+      </div>
       {!keyOk && (
         <div className="card" style={{ borderColor: "var(--live)" }}>
           <h2 style={{ margin: 0, color: "var(--live)" }}>Setup problem: server key is wrong</h2>
