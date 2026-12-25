@@ -8,8 +8,8 @@ import { artBg, Avatar } from "./Art";
 import ReportSheet from "./ReportSheet";
 
 
-export default function ProfileView({ model, photos, live, replays, demo, isMe }:
-  { model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean }) {
+export default function ProfileView({ model, photos, live, replays, demo, isMe, isFan }:
+  { model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean; isFan?: boolean }) {
   const [tab, setTab] = useState<"photos" | "replays">("photos");
   const [open, setOpen] = useState<React.ComponentProps<typeof MediaViewer>["item"] | null>(null);
   const [report, setReport] = useState(false);
@@ -37,10 +37,13 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe }
         {isMe && (
           <div style={{ display: "flex", gap: 8 }}>
             <Link href="/settings/edit" className="cta ghost">Edit profile</Link>
-            <Link href="/upload" className="cta ghost">+ Photo / video</Link>
-            <Link href="/live/go" className="cta">Go live</Link>
+            {isFan ? <Link href="/dashboard" className="cta">My dashboard</Link> : <>
+              <Link href="/upload" className="cta ghost">+ Photo / video</Link>
+              <Link href="/live/go" className="cta">Go live</Link>
+            </>}
           </div>
         )}
+        {isMe && !isFan && <Link href="/creator" className="muted">Open creator studio ›</Link>}
       </div>
       {live && (
         <Link href={`/live/${live.id}`} className="banner">

@@ -26,7 +26,7 @@ export default function Inbox() {
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, []);
-  if (err) return <div className="page"><h1>Messages</h1><p>{err}</p><Link href="/login" className="cta">Log in</Link></div>;
+  if (err) return <div className="page"><h1>Messages</h1><p>{err}</p><Link href="/login?next=/inbox" className="cta">Log in</Link></div>;
   const shown = (convs ?? []).filter((c) => !q || c.other.handle.includes(q.toLowerCase()) || c.other.displayName.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="page">
