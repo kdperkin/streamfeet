@@ -1,5 +1,5 @@
 import { CONSENT_KEYS, CONSENT_VERSION, consentText } from "./consent";
-import type { Model, Photo, Stream } from "./types";
+import type { Model, Photo, Share, Stream } from "./types";
 
 const h = (n: number) => new Date(Date.now() - n * 3600_000).toISOString();
 const plusDays = (iso: string, d: number) => new Date(new Date(iso).getTime() + d * 86400_000).toISOString();
@@ -21,20 +21,30 @@ export const demoModels: Model[] = [
 ];
 
 export const demoPhotos: Photo[] = [
-  { id: "p1", modelId: "m1", caption: "Fresh red polish 🍒", priceCents: 800, likes: 1204, hue: 350 },
-  { id: "p2", modelId: "m2", caption: "Golden hour arches ✨", priceCents: 1500, likes: 3381, hue: 40 },
-  { id: "p3", modelId: "m3", caption: "Sand between my toes", priceCents: 600, likes: 902, hue: 195 },
-  { id: "p4", modelId: "m4", caption: "New heels, who dis", priceCents: 2000, likes: 4410, hue: 15 },
-  { id: "p5", modelId: "m1", caption: "Soft soles set (5 pics)", priceCents: 2500, likes: 2210, hue: 320 },
-  { id: "p6", modelId: "m2", caption: "Lavender toes 💜", priceCents: 900, likes: 1555, hue: 275 },
-  { id: "p7", modelId: "m5", caption: "Friday nail art: cherry blossoms 🌸", priceCents: 1000, likes: 2675, hue: 150 },
-  { id: "p8", modelId: "m6", caption: "Post-yoga stretch set (4 pics)", priceCents: 1800, likes: 1932, hue: 110 },
-  { id: "p9", modelId: "m7", caption: "Trail to the lake, sandals off", priceCents: 700, likes: 845, hue: 40 },
-  { id: "p10", modelId: "m8", caption: "Black nylons + knee boots 🖤", priceCents: 1500, likes: 3120, hue: 290 },
-  { id: "p11", modelId: "m9", caption: "Swatch day: 5 fall shades", priceCents: 800, likes: 1410, hue: 10 },
-  { id: "p12", modelId: "m5", caption: "Glitter french tips ✨", priceCents: 1200, likes: 2088, hue: 170 },
-  { id: "p13", modelId: "m10", caption: "Pointe practice arches 🩰", priceCents: 1400, likes: 990, hue: 225 },
+  { id: "p1", modelId: "m1", caption: "Fresh red polish 🍒 #redpolish #pedicure", priceCents: 800, likes: 1204, hue: 350 },
+  { id: "p2", modelId: "m2", caption: "Golden hour arches ✨ #arches #goldenhour", priceCents: 1500, likes: 3381, hue: 40 },
+  { id: "p3", modelId: "m3", caption: "Sand between my toes #beachtoes", priceCents: 600, likes: 902, hue: 195 },
+  { id: "p4", modelId: "m4", caption: "New heels, who dis #heels", priceCents: 2000, likes: 4410, hue: 15 },
+  { id: "p5", modelId: "m1", caption: "Soft soles set (5 pics) #softsoles", priceCents: 2500, likes: 2210, hue: 320 },
+  { id: "p6", modelId: "m2", caption: "Lavender toes 💜 #pedicure #arches", priceCents: 900, likes: 1555, hue: 275 },
+  { id: "p7", modelId: "m5", caption: "Friday nail art: cherry blossoms 🌸 #nailart #pedicure", priceCents: 1000, likes: 2675, hue: 150 },
+  { id: "p8", modelId: "m6", caption: "Post-yoga stretch set (4 pics) #yogatoes #softsoles", priceCents: 1800, likes: 1932, hue: 110 },
+  { id: "p9", modelId: "m7", caption: "Trail to the lake, sandals off #barefoot", priceCents: 700, likes: 845, hue: 40 },
+  { id: "p10", modelId: "m8", caption: "Black nylons + knee boots 🖤 #nylons #heels", priceCents: 1500, likes: 3120, hue: 290 },
+  { id: "p11", modelId: "m9", caption: "Swatch day: 5 fall shades #nailart #polishswatch", priceCents: 800, likes: 1410, hue: 10 },
+  { id: "p12", modelId: "m5", caption: "Glitter french tips ✨ #nailart #frenchtips", priceCents: 1200, likes: 2088, hue: 170 },
+  { id: "p13", modelId: "m10", caption: "Pointe practice arches 🩰 #arches", priceCents: 1400, likes: 990, hue: 225 },
 ];
+
+/** Shares and shout-outs between mockup creators, for demo mode only (never on the live site). */
+export function demoShares(): Share[] {
+  const m = (id: string) => demoModels.find((x) => x.id === id)!;
+  return [
+    { id: "sh1", note: "Her arches are unreal. Go follow! 💕", at: h(2), by: m("m1"), target: m("m2"), photo: demoPhotos[1] },
+    { id: "sh2", note: "Best nail tech I know. Watch her live tonight 💅", at: h(6), by: m("m5"), target: m("m9") },
+    { id: "sh3", note: "Obsessed with this set", at: h(20), by: m("m2"), target: m("m1"), photo: demoPhotos[0] },
+  ];
+}
 
 const ended1 = h(30), ended2 = h(24 * 5), ended3 = h(24 * 6.5);
 export const demoStreams: Stream[] = [
@@ -86,6 +96,8 @@ export function demoThreads() {
       { id: "2", mine: true, body: "Sunday 8pm ET, $5 to join 🌹", at: m(60 * 25) } ] },
     { id: "c3", other: demoFans[2], messages: [
       { id: "1", mine: false, body: "Just unlocked the soft soles set 😍", at: m(60 * 50) } ] },
+    { id: "c4", other: { id: "m2", handle: "archqueen", displayName: "Arch Queen", avatarHue: 270, creator: true }, messages: [
+      { id: "1", mine: false, body: "Want to do a live together next week?", at: m(60 * 5) } ] },
   ];
 }
 

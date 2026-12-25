@@ -67,6 +67,16 @@ Keep these records safe: they're what you'd show if asked to prove a creator's a
 
 Run `supabase/migrations/0006_creator_consents.sql`. Tested on Postgres 16: records can't be edited, deleted or truncated (even by the service role), creators see only their own, admins see all, unticked forms are refused, records survive account deletion. This migration also **fixes a security gap**: the column `REVOKE` in 0001 doesn't take effect on Supabase, so a signed-in user could mark themselves ID-verified or consented. A trigger now makes verification, consent, payout and ban fields server-only.
 
+## Explore, hashtags and creators promoting creators
+
+- **Explore** (`/search`, the 🔍 in the menu) is the same for fans, creators and signed-out visitors: the best posts, every creator, every hashtag, and who is live. `/tag/<name>` lists a hashtag's posts, `/p/<id>` opens one post.
+- **Hashtags and tags** come from the caption: `#pedicure`, `@creator`. The database reads them when the post is saved. Only verified creators can be tagged, and they can remove the tag. Hashtags that hint at minors are never saved.
+- **Sharing is for verified creators only**: they put another creator's post on their page or shout a creator out. Fans see shares but get no Share button, and the database refuses them too.
+- **What shows first** (`ranked_posts`): newer posts, likes, shares, creators you follow, and hashtags you liked or shared before.
+- Creators can do everything fans can (coins, gifts, unlocks, joining lives): `/dashboard?view=fan`.
+
+Run `supabase/migrations/0018_explore_tags_shares.sql`. Until then the new parts stay hidden or empty.
+
 ## AI Character Gallery (Manitech Corporation)
 
 A separate area for AI-generated promotional characters owned by Manitech Corporation. It is **not** part of the creator system and doesn't change it: real creators still sign the agreement and pass the ID check.

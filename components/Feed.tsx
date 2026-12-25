@@ -5,15 +5,18 @@ import type { FeedItem } from "@/lib/types";
 import { money } from "@/lib/types";
 import { artBg, Avatar } from "./Art";
 import { saveFollow } from "./FollowButton";
+import Caption from "./Caption";
 import ReportSheet from "./ReportSheet";
+import ShareSheet from "./ShareSheet";
 import Logo from "./Logo";
 import { usePayMethods } from "@/lib/usePayMethods";
 import { signInToBuy } from "@/lib/signin";
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n));
 
-/** Who I follow, shared by every slide so one tap on + updates all of that creator's posts. null = no + button. */
-const Follows = createContext<{ ids: string[] | null; follow: (id: string) => void }>({ ids: null, follow: () => {} });
+/** Who I follow, shared by every slide so one tap on + updates all of that creator's posts. null = no + button.
+ *  canShare = I'm a verified creator. Fans don't get a Share button. */
+const Follows = createContext<{ ids: string[] | null; follow: (id: string) => void; canShare?: boolean; meId?: string }>({ ids: null, follow: () => {} });
 
 /** The creator's picture, with TikTok's small + to follow them. Unfollow from their profile. */
 function Face({ model, live, sample }: { model: FeedItem["model"]; live?: boolean; sample?: boolean }) {
@@ -26,7 +29,8 @@ function Face({ model, live, sample }: { model: FeedItem["model"]; live?: boolea
   );
 }
 
-export default function Feed({ items, followed, following, meId }: { items: FeedItem[]; followed: FeedItem[]; following: string[] | null; meId?: string }) {
+export default function Feed({ items, followed, following, meId, canShare, single }:
+  { items: FeedItem[]; followed: FeedItem[]; following: string[] | null; meId?: string; canShare?: boolean; single?: boolean }) {
   const [tab, setTab] = useState<"all" | "live" | "following">("all");
   const [ids, setIds] = useState(following);
   const follow = async (id: string) => {
@@ -39,14 +43,15 @@ export default function Feed({ items, followed, following, meId }: { items: Feed
   const mine = [...followed, ...items.filter((i) => !have.has(key(i)) && ids?.includes(i.model.id))];
   const shown = tab === "live" ? items.filter((i) => i.kind === "live") : tab === "following" ? mine : items;
   return (
-    <Follows.Provider value={{ ids: ids && meId ? [...ids, meId] : ids, follow }}>
+    <Follows.Provider value={{ ids: ids && meId ? [...ids, meId] : ids, follow, canShare, meId }}>
     <div className="feed">
+      {single ? <button className="back-btn" aria-label="Back" onClick={() => (history.length > 1 ? history.back() : (location.href = "/search"))}>‹</button> : <>
       <div className="brand-bar"><Logo small /></div>
       <div className={`top-tabs${ids ? " three" : ""}`} style={{ position: "fixed", maxWidth: 480, margin: "0 auto" }}>
         <button className={tab === "live" ? "on" : ""} onClick={() => setTab("live")}>Live</button>
         {ids && <button className={tab === "following" ? "on" : ""} onClick={() => setTab("following")}>Following</button>}
         <button className={tab === "all" ? "on" : ""} onClick={() => setTab("all")}>Discover</button>
-      </div>
+      </div></>}
       {shown.map((it) => it.kind === "photo"
         ? <PhotoSlide key={it.photo.id} item={it} />
         : <LiveSlide key={it.stream.id} item={it} />)}
@@ -58,7 +63,9 @@ export default function Feed({ items, followed, following, meId }: { items: Feed
 
 function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
   const { photo, model } = item;
-  const [liked, setLiked] = useState(false);
+  const { canShare, meId } = useContext(Follows);
+  const [share, setShare] = useState(false);
+  const [liked, setLiked] = useState(!!photo.liked);
   const [likes, setLikes] = useState(photo.likes);
   const [unlocked, setUnlocked] = useState(false);
   const [bursts, setBursts] = useState<{ id: number; x: number; y: number }[]>([]);
@@ -101,12 +108,13 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
       <div className="rail" onClick={(e) => e.stopPropagation()}>
         <Face model={model} sample={photo.sample} />
         <button onClick={() => like(!liked)}><span className={`big${liked ? " liked" : ""}`}>♥</span>{k(likes)}</button>
-        <button onClick={() => navigator.share?.({ url: `${location.origin}/u/${model.handle}` })}><span className="big">↗</span>Share</button>
+        {canShare && !photo.sample && model.id !== meId && <button onClick={() => setShare(true)}><span className="big">↗</span>Share</button>}
         {!photo.sample && <button onClick={() => setReport(true)}><span className="big">⋯</span></button>}
       </div>
       <div className="meta" onClick={(e) => e.stopPropagation()}>
+        {photo.sharedBy && <div className="shared-by">↻ Shared by <Link href={`/u/${photo.sharedBy.handle}`} className="hash">@{photo.sharedBy.handle}</Link>{photo.sharedBy.note && <>: “{photo.sharedBy.note}”</>}</div>}
         <Link href={`/u/${model.handle}`} className="handle">@{model.handle} {model.verified && <span className="badge-ok">✓ 18+ ID</span>}{model.mockup && <span className="badge-mock">Mockup</span>}</Link>
-        <div className="cap">{photo.caption}</div>
+        <div className="cap"><Caption text={photo.caption} mentions={photo.mentions} /></div>
         {photo.sample
           ? <span className="cta ghost">Sample post · not for sale</span>
           : unlocked
@@ -116,6 +124,7 @@ function PhotoSlide({ item }: { item: Extract<FeedItem, { kind: "photo" }> }) {
               {pay.paypal && <button className="cta ghost" onClick={() => buy("paypal")}>Pay with PayPal</button>}
             </>}
       </div>
+      {share && <ShareSheet target={model} photo={photo} onClose={() => setShare(false)} />}
       {report && <ReportSheet targetType="photo" targetId={photo.id} userId={model.id} onClose={() => setReport(false)} />}
     </section>
   );

@@ -1,7 +1,8 @@
 // Data access. In demo mode returns sample data; otherwise reads Supabase.
 import { isDemo, showMockups } from "./config";
-import { demoModels, demoPhotos, demoStreams } from "./demo-data";
-import type { FeedItem, Model, Photo, Stream } from "./types";
+import { demoModels, demoPhotos, demoShares, demoStreams } from "./demo-data";
+import type { FeedItem, Model, Photo, Share, Stream, Tag } from "./types";
+import { tagsIn } from "./tags";
 import { supabaseServer } from "./supabase/server";
 import { closeDeadLives } from "./dead-lives";
 import { viewerCounts } from "./livekit";
@@ -52,7 +53,93 @@ export async function getFollowerCount(creatorId: string): Promise<number | null
   return error || typeof data !== "number" ? null : data;
 }
 
-/** Live streams first, then newest photos — interleaved for the swipe feed. `only` = just these creators (the Following tab). */
+type PhotoItem = Extract<FeedItem, { kind: "photo" }>;
+const PHOTO_WITH_MODEL = `*, profiles!photos_model_id_fkey!inner(${PROFILE_COLS})`;
+
+/** Turns photo rows into feed items, with the creators tagged in them and who shared them last. Those two stay empty until migration 0018 is applied. */
+async function photoItems(rows: any[], preferSharers: string[] = []): Promise<PhotoItem[]> {
+  if (!rows.length) return [];
+  const sb = await supabaseServer();
+  const ids = rows.map((r) => r.id);
+  const [{ data: tagged }, { data: shares }, { data: likes }] = await Promise.all([
+    sb.from("photo_mentions").select("photo_id, p:profiles!photo_mentions_creator_id_fkey(handle)").in("photo_id", ids),
+    sb.from("creator_shares").select("photo_id, creator_id, note, by:profiles!creator_shares_creator_id_fkey(handle)").in("photo_id", ids).order("created_at", { ascending: false }).limit(300),
+    sb.from("likes").select("target_id").eq("target_type", "photo").in("target_id", ids), // row rules: only my own likes
+  ]);
+  return rows.map((r) => {
+    const mine = (shares ?? []).filter((s: any) => s.photo_id === r.id && s.by) as any[];
+    const s = mine.find((x) => preferSharers.includes(x.creator_id)) ?? mine[0];
+    return { kind: "photo" as const, model: mapModel(r.profiles), photo: { ...mapPhoto(r, previewBase()),
+      liked: !!likes?.some((l) => l.target_id === r.id),
+      mentions: (tagged ?? []).filter((t: any) => t.photo_id === r.id && t.p).map((t: any) => t.p.handle),
+      sharedBy: s ? { handle: s.by.handle, note: s.note } : undefined } };
+  });
+}
+
+/** Approved posts, best first (ranked_posts in migration 0018; newest first until it is applied). */
+async function rankedRows(tag?: string): Promise<any[]> {
+  const sb = await supabaseServer();
+  const { data: ranked, error } = await sb.rpc("ranked_posts", { p_tag: tag ?? null, p_limit: tag ? 100 : 40 });
+  if (error) {
+    if (tag) return [];
+    return (await sb.from("photos").select(PHOTO_WITH_MODEL).eq("status", "approved").order("created_at", { ascending: false }).limit(40)).data ?? [];
+  }
+  const ids = (ranked ?? []).map((r: any) => r.id as string);
+  if (!ids.length) return [];
+  const { data } = await sb.from("photos").select(PHOTO_WITH_MODEL).in("id", ids);
+  return (data ?? []).sort((a: any, b: any) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
+
+const demoItems = (): PhotoItem[] => demoPhotos.map((photo) => ({ kind: "photo", photo, model: demoModels.find((m) => m.id === photo.modelId)! }));
+const sampleItems = () => (isDemo ? demoItems() : (mockupFeed() as PhotoItem[]));
+
+/** Posts for Explore, or every post with one hashtag. Real posts first, then the labelled samples. */
+export async function getPosts(tag?: string): Promise<PhotoItem[]> {
+  const samples = sampleItems().filter((i) => !tag || tagsIn(i.photo.caption).includes(tag));
+  return isDemo ? samples : [...await photoItems(await rankedRows(tag)), ...samples];
+}
+
+export async function getPost(id: string): Promise<PhotoItem | null> {
+  const sample = sampleItems().find((i) => i.photo.id === id);
+  if (sample || isDemo || !/^[0-9a-f-]{36}$/i.test(id)) return sample ?? null;
+  const { data } = await (await supabaseServer()).from("photos").select(PHOTO_WITH_MODEL).eq("id", id).eq("status", "approved").maybeSingle();
+  return data ? (await photoItems([data]))[0] : null;
+}
+
+/** Every hashtag, biggest first. Tags that only sample posts use come last and carry no count. */
+export async function getTags(query = ""): Promise<Tag[]> {
+  const q = query.trim().replace(/^#+/, "").toLowerCase().slice(0, 30);
+  const { data } = isDemo ? { data: [] } : await (await supabaseServer()).rpc("list_tags", { p_q: q });
+  const real = (data ?? []) as Tag[];
+  const count: Record<string, number> = {};
+  for (const i of sampleItems()) for (const t of tagsIn(i.photo.caption)) if (t.includes(q)) count[t] = (count[t] ?? 0) + 1;
+  return [...real, ...Object.entries(count).filter(([t]) => !real.some((r) => r.tag === t))
+    .sort((a, b) => b[1] - a[1]).map(([tag, n]) => ({ tag, posts: isDemo ? n : 0 }))];
+}
+
+/** Shares and shout-outs, newest first: made by one creator, about one creator, or everyone's. Empty until migration 0018 is applied. */
+export async function getShares(who: { by?: string; about?: string } = {}, limit = 30): Promise<Share[]> {
+  if (isDemo) return demoShares().filter((s) => (!who.by || s.by.id === who.by) && (!who.about || s.target.id === who.about));
+  let q = (await supabaseServer()).from("creator_shares").select(`id, note, created_at, photo_id, photos(*),
+    by:profiles!creator_shares_creator_id_fkey(${PROFILE_COLS}), target:profiles!creator_shares_target_id_fkey(${PROFILE_COLS})`);
+  if (who.by) q = q.eq("creator_id", who.by);
+  if (who.about) q = q.eq("target_id", who.about);
+  const { data } = await q.order("created_at", { ascending: false }).limit(limit);
+  // A banned creator or a post that was taken down isn't readable, so its share goes too
+  return (data ?? []).filter((s: any) => s.by && s.target && (!s.photo_id || s.photos?.status === "approved")).map((s: any) => ({
+    id: s.id, note: s.note, at: s.created_at, by: mapModel(s.by), target: mapModel(s.target), photo: s.photos ? mapPhoto(s.photos, previewBase()) : undefined }));
+}
+
+export type TaggedIn = { photo: Photo; by: Model; at: string };
+/** Posts by other creators that tag this creator. */
+export async function getTaggedIn(id: string): Promise<TaggedIn[]> {
+  if (isDemo) return [{ photo: demoPhotos[1], by: demoModels[1], at: new Date().toISOString() }];
+  const { data } = await (await supabaseServer()).from("photo_mentions").select(`created_at, photos!inner(${PHOTO_WITH_MODEL})`)
+    .eq("creator_id", id).eq("photos.status", "approved").order("created_at", { ascending: false }).limit(50);
+  return (data ?? []).map((t: any) => ({ at: t.created_at, photo: mapPhoto(t.photos, previewBase()), by: mapModel(t.photos.profiles) }));
+}
+
+/** Live streams first, then the best posts — interleaved for the swipe feed. `only` = just these creators (the Following tab). */
 export async function getFeed(only?: string[]): Promise<FeedItem[]> {
   if (only && !only.length) return [];
   if (isDemo && only) return (await getFeed()).filter((i) => only.includes(i.model.id));
@@ -71,15 +158,14 @@ export async function getFeed(only?: string[]): Promise<FeedItem[]> {
   await closeDeadLives();
   const sb = await supabaseServer();
   let streamQ = sb.from("streams").select(`*, profiles!streams_model_id_fkey!inner(${PROFILE_COLS})`).eq("status", "live");
-  let photoQ = sb.from("photos").select(`*, profiles!inner(${PROFILE_COLS})`).eq("status", "approved");
-  if (only) { streamQ = streamQ.in("model_id", only); photoQ = photoQ.in("model_id", only); }
-  const [{ data: streams }, { data: photos }] = await Promise.all([
+  if (only) streamQ = streamQ.in("model_id", only);
+  const [{ data: streams }, photos] = await Promise.all([
     streamQ.order("started_at", { ascending: false }).limit(20),
-    photoQ.order("created_at", { ascending: false }).limit(40),
+    only ? followedRows(only) : rankedRows(),
   ]);
   const counts = await viewerCounts((streams ?? []).map((s: any) => s.room_name));
   const live = (streams ?? []).map((s: any) => ({ kind: "live" as const, stream: mapStream(s, counts[s.room_name]), model: mapModel(s.profiles) }));
-  const ph = (photos ?? []).map((p: any) => ({ kind: "photo" as const, photo: mapPhoto(p, previewBase()), model: mapModel(p.profiles) }));
+  const ph = await photoItems(photos, only);
   const out: FeedItem[] = [];
   while (live.length || ph.length) {
     if (ph.length) out.push(ph.shift()!);
@@ -88,6 +174,19 @@ export async function getFeed(only?: string[]): Promise<FeedItem[]> {
   }
   // Real creators always come first; mockups fill the feed after them.
   return only ? out : [...out, ...mockupFeed()];
+}
+
+/** Following tab: posts by the creators I follow and posts they shared, newest first by when they were posted or shared. */
+async function followedRows(ids: string[]): Promise<any[]> {
+  const sb = await supabaseServer();
+  const [{ data: own }, { data: shared }] = await Promise.all([
+    sb.from("photos").select(PHOTO_WITH_MODEL).eq("status", "approved").in("model_id", ids).order("created_at", { ascending: false }).limit(40),
+    sb.from("creator_shares").select(`created_at, photos!inner(${PHOTO_WITH_MODEL})`).in("creator_id", ids).eq("photos.status", "approved").order("created_at", { ascending: false }).limit(20),
+  ]);
+  const at = new Map<string, { row: any; t: string }>();
+  for (const row of own ?? []) at.set(row.id, { row, t: row.created_at });
+  for (const s of (shared ?? []) as any[]) if (!at.has(s.photos.id)) at.set(s.photos.id, { row: s.photos, t: s.created_at });
+  return [...at.values()].sort((a, b) => Date.parse(b.t) - Date.parse(a.t)).map((x) => x.row);
 }
 
 export async function getProfile(handle: string): Promise<{ model: Model; photos: Photo[]; live?: Stream; replays: Stream[] } | null> {
@@ -150,7 +249,7 @@ export async function searchCreators(query: string, liveOnly = false): Promise<S
       .filter((h) => !liveOnly || h.liveId).sort((a, b) => Number(!!b.liveId) - Number(!!a.liveId));
   }
   const sb = await supabaseServer();
-  const { data, error } = await sb.rpc("search_creators", { p_q: q, p_live_only: liveOnly });
+  const { data, error } = await sb.rpc("search_creators", { p_q: q, p_live_only: liveOnly, p_limit: 100 });
   if (error) throw new Error(error.message);
   const real = (data ?? []).map((r: any) => ({ liveId: r.live_id ?? undefined, posts: r.posts,
     model: mapModel({ ...r, id_verification_status: "verified" }) })); // the search only returns verified creators

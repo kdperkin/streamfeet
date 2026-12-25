@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const following = await getFollowing().catch(() => null);
   const [items, followed, me] = await Promise.all([getFeed(), getFeed(following ?? []), getMe().catch(() => null)]);
-  return <Feed items={items} followed={followed} following={following} meId={me?.id} />;
+  return <Feed items={items} followed={followed} following={following} meId={me?.id} canShare={me?.canPublish} />;
 }

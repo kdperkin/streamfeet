@@ -12,11 +12,11 @@ export const dynamic = "force-dynamic";
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const previewBase = () => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/previews`;
 
-/** Fan dashboard: wallet, who's live, what you've unlocked. Creators get the separate Creator studio at /creator. */
-export default async function FanDashboard() {
+/** Fan dashboard: wallet, who's live, what you've unlocked. Creators land in the Creator studio at /creator, and open this one with ?view=fan: they can buy, gift and join lives too. */
+export default async function FanDashboard({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const me = await getMe();
   if (!me) redirect("/login?next=/dashboard");
-  if (me.role === "model" && !isDemo) redirect("/creator"); // demo (no keys) shows both dashboards for previews
+  if (me.role === "model" && !isDemo && (await searchParams).view !== "fan") redirect("/creator"); // demo (no keys) shows both dashboards for previews
 
   let balance = 0, unlocked: any[] = [], tickets: any[] = [], txns: any[] = [], liveNow: any[] = [];
   if (isDemo) {
@@ -94,7 +94,7 @@ export default async function FanDashboard() {
             <span style={{ color: t.amount_cents > 0 ? "var(--ok)" : undefined }}>{t.amount_cents > 0 ? "+" : ""}{money(t.amount_cents)}</span></div>
         ))}
       </div>
-      {me.role === "admin" && <Link href="/creator" className="muted">Open creator studio</Link>}
+      {me.role !== "buyer" && <Link href="/creator" className="muted">Open creator studio</Link>}
     </div>
   );
 }

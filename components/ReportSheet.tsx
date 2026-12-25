@@ -11,7 +11,7 @@ const REASONS: [string, string][] = [
 ];
 
 export default function ReportSheet({ targetType, targetId, userId, onClose }:
-  { targetType: "photo" | "stream" | "profile"; targetId: string; userId?: string; onClose: () => void }) {
+  { targetType: "photo" | "stream" | "profile" | "share"; targetId: string; userId?: string; onClose: () => void }) {
   const [done, setDone] = useState("");
   const report = async (reason: string) => {
     await fetch("/api/report", { method: "POST", headers: { "content-type": "application/json" },

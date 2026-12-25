@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Art";
 
-type Conv = { id: string; other: { id: string; handle: string; displayName: string; avatarUrl?: string | null; avatarHue?: number };
+type Conv = { id: string; other: { id: string; handle: string; displayName: string; avatarUrl?: string | null; avatarHue?: number; creator?: boolean };
   last: string; lastMine: boolean; at: string; unread: number; error?: string };
 
 function ago(iso: string) {
@@ -19,6 +19,7 @@ const hue = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 
 export default function Inbox() {
   const [convs, setConvs] = useState<Conv[] | null>(null);
   const [q, setQ] = useState("");
+  const [who, setWho] = useState<"all" | "creators" | "fans">("all");
   const [err, setErr] = useState("");
   useEffect(() => {
     const load = () => fetch("/api/messages").then((r) => r.json()).then((j) => (Array.isArray(j) ? setConvs(j) : setErr(j.error)));
@@ -27,13 +28,16 @@ export default function Inbox() {
     return () => clearInterval(t);
   }, []);
   if (err) return <div className="page"><h1>Messages</h1><p>{err}</p><Link href="/login?next=/inbox" className="cta">Log in</Link></div>;
-  const shown = (convs ?? []).filter((c) => !q || c.other.handle.includes(q.toLowerCase()) || c.other.displayName.toLowerCase().includes(q.toLowerCase()));
+  const shown = (convs ?? []).filter((c) => who === "all" || !!c.other.creator === (who === "creators")).filter((c) => !q || c.other.handle.includes(q.toLowerCase()) || c.other.displayName.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="page">
       <h1>Messages</h1>
       <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+      {!!convs?.length && <div className="chips">{([["all", "All"], ["creators", "Creators"], ["fans", "Fans"]] as const).filter(([k]) => k !== "fans" || convs.some((c) => !c.other.creator))
+        .map(([k, label]) => <button key={k} className={who === k ? "on" : ""} aria-pressed={who === k} onClick={() => setWho(k)}>{label}</button>)}</div>}
       {!convs && <p className="muted">Loading…</p>}
       {convs?.length === 0 && <p className="muted" style={{ textAlign: "center", marginTop: 40 }}>No messages yet. Tap <b>Message</b> on a creator's profile to start a chat.</p>}
+      {!!convs?.length && shown.length === 0 && <p className="muted" style={{ textAlign: "center", marginTop: 40 }}>{who === "creators" ? "No chats with creators yet. Find one in Explore and tap Message." : "No chats found."}</p>}
       <div style={{ marginTop: 8 }}>
         {shown.map((c) => (
           <Link key={c.id} href={`/inbox/${c.id}`} className="conv">

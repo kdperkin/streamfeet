@@ -103,6 +103,13 @@ export default async function CreatorDashboard() {
       </div>
 
       <div className="card">
+        <h2 style={{ marginTop: 0 }}>Other creators</h2>
+        <Link href="/search?tab=creators" className="list-btn">🔍 Find creators to follow, gift and message</Link>
+        <Link href="/creator/mentions" className="list-btn">📣 Shout-outs and tags about you</Link>
+        <Link href="/dashboard?view=fan" className="list-btn">🎁 Your coins, unlocks and live tickets</Link>
+      </div>
+
+      <div className="card">
         <h2 style={{ marginTop: 0 }}>Your numbers</h2>
         <div className="row" style={{ gap: 8 }}>
           <div className="mini"><b>{money(week)}</b><span className="muted">Earned this week</span></div>
@@ -154,7 +161,6 @@ export default async function CreatorDashboard() {
         ))}
         {lives.length === 0 && <p className="muted">No lives yet.</p>}
       </div>
-      {me.role === "admin" && <Link href="/dashboard" className="muted">Open fan dashboard</Link>}
     </div>
   );
 }

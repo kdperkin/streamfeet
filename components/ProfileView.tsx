@@ -2,16 +2,19 @@
 import MediaViewer from "./MediaViewer";
 import Link from "next/link";
 import { useState } from "react";
-import type { Model, Photo, Stream } from "@/lib/types";
+import type { Model, Photo, Share, Stream } from "@/lib/types";
 import { money } from "@/lib/types";
 import { artBg, Avatar } from "./Art";
 import FollowButton from "./FollowButton";
 import ReportSheet from "./ReportSheet";
+import ShareCard from "./ShareCard";
+import ShareSheet from "./ShareSheet";
 
 
-export default function ProfileView({ model, photos, live, replays, demo, isMe, isFan, followers = null, following = false }:
-  { model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean; isFan?: boolean; followers?: number | null; following?: boolean }) {
-  const [tab, setTab] = useState<"photos" | "replays">("photos");
+export default function ProfileView({ model, photos, live, replays, demo, isMe, isFan, followers = null, following = false, shares = [], canShare, meId }:
+  { model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean; isFan?: boolean; followers?: number | null; following?: boolean; shares?: Share[]; canShare?: boolean; meId?: string }) {
+  const [tab, setTab] = useState<"photos" | "replays" | "shares">("photos");
+  const [shout, setShout] = useState(false);
   const [open, setOpen] = useState<React.ComponentProps<typeof MediaViewer>["item"] | null>(null);
   const [report, setReport] = useState(false);
   const [playing, setPlaying] = useState<Stream | null>(null);
@@ -30,13 +33,14 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe, 
         <div style={{ fontSize: 14 }}>{model.bio}</div>
         {sampleOnly && <p className="muted" style={{ fontSize: 13 }}>This is a sample profile to show how Streamfeet looks. It is not a real creator.</p>}
         {!isMe && !sampleOnly && (
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
             {followers !== null && isCreator && <FollowButton creatorId={model.id} following={following} onChange={(on) => setCount((n) => n + (on ? 1 : -1))} />}
             <button className="cta ghost" onClick={async () => {
               const j = await fetch("/api/messages/start", { method: "POST", headers: { "content-type": "application/json" },
                 body: JSON.stringify({ userId: model.id }) }).then((r) => r.json());
               if (j.id) location.href = `/inbox/${j.id}`; else alert(j.error ?? "Can't message right now");
             }}>Message</button>
+            {canShare && model.verified && <button className="cta ghost" onClick={() => setShout(true)}>📣 Shout out</button>}
           </div>
         )}
         {isMe && (
@@ -57,7 +61,8 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe, 
       )}
       <div className="tabs">
         <button className={tab === "photos" ? "on" : ""} onClick={() => setTab("photos")}>Photos {photos.length}</button>
-        <button className={tab === "replays" ? "on" : ""} onClick={() => setTab("replays")}>Recent lives {replays.length}</button>
+        <button className={tab === "replays" ? "on" : ""} onClick={() => setTab("replays")}>Lives {replays.length}</button>
+        {shares.length > 0 && <button className={tab === "shares" ? "on" : ""} onClick={() => setTab("shares")}>Shout-outs {shares.length}</button>}
       </div>
       {tab === "photos" && (
         <div className="grid">
@@ -88,6 +93,8 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe, 
           {replays.length === 0 && <p className="muted">No saved lives yet.</p>}
         </>
       )}
+      {tab === "shares" && <div style={{ marginTop: 12 }}>{shares.map((s) => <ShareCard key={s.id} share={s} meId={meId} demo={demo} />)}</div>}
+      {shout && <ShareSheet target={model} onClose={() => setShout(false)} />}
       {playing && (
         <>
           <div className="sheet-bg" onClick={() => setPlaying(null)} />
