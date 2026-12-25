@@ -2,17 +2,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import { safeNext } from "@/lib/signin";
+import { toHandle } from "@/lib/handle";
 import { CONSENT_INTRO, CONSENT_KEYS, CONSENT_SECTIONS, CONSENT_TITLE, CONSENT_VERSION } from "@/lib/consent";
 import { CONSENT_AGREE_LABEL } from "@/lib/consent";
 
 /**
  * One screen for both roles.
- * Buyer:  handle + DOB (18+).
+ * Buyer:  name (handle made from it) + DOB (18+).
  * Model:  + signed creator agreement (guidelines + pay, typed legal name), government ID check, payout setup.
  */
 export default function Onboarding() {
   const [role, setRole] = useState<"buyer" | "model">("model");
-  const [handle, setHandle] = useState("");
+  const [name, setName] = useState("");
+  const handle = name.trim() ? toHandle(name) : "";
   const [dob, setDob] = useState("");
   const [bio, setBio] = useState("");
   const [c, setC] = useState<Record<string, boolean>>({});
@@ -27,15 +29,15 @@ export default function Onboarding() {
 
   const save = async () => {
     setMsg("");
-    const j = await post("/api/onboarding", { role, handle, displayName: handle, birthdate: dob, bio, consent: c, signatureName, consentVersion: CONSENT_VERSION });
+    const j = await post("/api/onboarding", { role, handle, displayName: name, birthdate: dob, bio, consent: c, signatureName, consentVersion: CONSENT_VERSION });
     if (j.error) return setMsg(j.error);
     // Came here from a Buy button: fans go straight back to finish buying.
     const next = safeNext(new URLSearchParams(location.search).get("next"));
     if (next && role === "buyer") { location.href = next; return; }
-    setSaved(true); setMsg(j.demo ? "Saved (demo mode)." : "Saved.");
+    setSaved(true); setMsg(j.demo ? "Saved (demo mode)." : j.handle ? `Saved. Your handle is @${j.handle}.` : "Saved.");
   };
   const verifyId = async () => {
-    const j = await post("/api/onboarding", { role, handle, displayName: handle, birthdate: dob, bio, consent: c, signatureName, consentVersion: CONSENT_VERSION });
+    const j = await post("/api/onboarding", { role, handle, displayName: name, birthdate: dob, bio, consent: c, signatureName, consentVersion: CONSENT_VERSION });
     if (j.error) return setMsg(`${j.error} (finish steps 1–2 first)`);
     location.href = "/verify";
   };
@@ -56,7 +58,8 @@ export default function Onboarding() {
 
       <div className="card">
         <h2>1. Profile</h2>
-        <input placeholder="handle (letters, numbers, _)" value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase())} />
+        <input placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="nickname" maxLength={60} />
+        {handle && <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>Your handle: @{handle}</p>}
         <div style={{ height: 8 }} />
         <label className="muted">Date of birth (must be 18+)</label>
         <input type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
