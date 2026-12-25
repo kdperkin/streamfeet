@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { safeNext } from "@/lib/signin";
 import { CONSENT_INTRO, CONSENT_KEYS, CONSENT_SECTIONS, CONSENT_TITLE, CONSENT_VERSION } from "@/lib/consent";
+import { CONSENT_AGREE_LABEL } from "@/lib/consent";
 
 /**
  * One screen for both roles.
@@ -72,11 +73,10 @@ export default function Onboarding() {
               <div key={sec.title} style={{ marginTop: 10 }}>
                 <h3 style={{ margin: "6px 0" }}>{sec.title}</h3>
                 <p className="muted" style={{ margin: "0 0 4px" }}>{sec.intro}</p>
-                {sec.items.map((i) => (
-                  <label className="check" key={i.key}><input type="checkbox" checked={!!c[i.key]} onChange={() => toggle(i.key)} />{i.label}</label>
-                ))}
+                <ul className="terms">{sec.items.map((i) => <li key={i.key}>{i.label}</li>)}</ul>
               </div>
             ))}
+            <label className="check agree"><input type="checkbox" checked={!!c.agreeAll} onChange={() => toggle("agreeAll")} /><b>{CONSENT_AGREE_LABEL}</b></label>
             <label className="muted" htmlFor="sig">Signature: type your full legal name (must match your ID)</label>
             <input id="sig" placeholder="First and last name" value={signatureName} onChange={(e) => setSignatureName(e.target.value)} autoComplete="name" />
             <p className="muted" style={{ fontSize: 12 }}>By typing your name you sign this agreement electronically. Date: {new Date().toLocaleDateString()}</p>
