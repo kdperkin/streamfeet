@@ -77,9 +77,9 @@ export default function Wallet() {
               <button className="cta full" onClick={withdraw} disabled={e.available_cents < 2000 || e.in_payout_cents > 0}>
                 Withdraw {money(e.available_cents)} to {payoutLabel(w.payoutMethod)}
               </button>
-              <p className="muted">Minimum $20. New earnings unlock after 7 days to cover chargebacks. <Link href="/settings" style={{ textDecoration: "underline" }}>Change payout method</Link></p>
+              <p className="muted">Minimum $20. New earnings unlock after 7 days to cover chargebacks. <Link href="/settings/payouts" style={{ textDecoration: "underline" }}>Change payout method</Link></p>
             </>
-          ) : <Link href="/settings" className="cta full">Add payout details to withdraw</Link>}
+          ) : <Link href="/settings/payouts" className="cta full">Add payout details to withdraw</Link>}
           {(w.payouts ?? []).length > 0 && <h2 style={{ marginTop: 16 }}>Withdrawals</h2>}
           {(w.payouts ?? []).map((p, i) => (
             <div key={i} className="txn"><span>{payoutLabel(p.method)}<br /><span className="muted">{day(p.created_at)}</span></span>

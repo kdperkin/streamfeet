@@ -90,7 +90,7 @@ export default function Upload() {
             <Link href="/creator-pro" className="muted">{plan.pro ? "Manage" : "Get more space"}</Link></div>
           <StorageMeter plan={plan} />
           {(full || upsell) && !plan.pro && <Link href="/creator-pro" className="cta full">Upgrade to Creator Pro</Link>}
-          {(full || upsell) && <p className="muted" style={{ marginBottom: 0 }}>{full ? "Your plan is full. " : ""}{plan.pro ? "Delete" : "Or delete"} old posts in <Link href="/settings" style={{ textDecoration: "underline" }}>Settings</Link> to free up space.</p>}
+          {(full || upsell) && <p className="muted" style={{ marginBottom: 0 }}>{full ? "Your plan is full. " : ""}{plan.pro ? "Delete" : "Or delete"} old posts in <Link href="/settings/posts" style={{ textDecoration: "underline" }}>Settings</Link> to free up space.</p>}
         </div>
       )}
       <div className="card">

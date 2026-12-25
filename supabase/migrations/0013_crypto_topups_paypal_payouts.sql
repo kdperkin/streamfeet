@@ -36,7 +36,7 @@ insert into public.payout_accounts (user_id, method, destination)
   where payouts_enabled and payout_method is not null and payout_destination is not null
   on conflict do nothing;
 update public.profiles set payout_destination = null where payout_destination is not null;
-comment on column public.profiles.payout_destination is 'Unused since 0012: profiles are public. See payout_accounts.';
+comment on column public.profiles.payout_destination is 'Unused since 0013: profiles are public. See payout_accounts.';
 
 alter table public.profiles drop constraint if exists profiles_payout_method_check;
 alter table public.profiles add constraint profiles_payout_method_check
@@ -89,7 +89,7 @@ begin
 end $$;
 
 -- By hand (Paxum, bank, USDC, or PayPal sent from the PayPal site). Only touches payouts nobody has sent yet:
--- before 0012, returning an already paid payout put the money back in the creator's balance.
+-- before 0013, returning an already paid payout put the money back in the creator's balance.
 create or replace function public.settle_payout(p_id uuid, p_paid boolean, p_ref text default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin

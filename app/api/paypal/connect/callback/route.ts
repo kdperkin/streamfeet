@@ -9,7 +9,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 /** PayPal sends the creator back here. Saves their PayPal account ID as the payout account. */
 export async function GET(req: Request) {
   const go = (s: string) => {
-    const r = NextResponse.redirect(new URL(`/settings?payout=${s}`, config.siteUrl));
+    const r = NextResponse.redirect(new URL(`/settings/payouts?payout=${s}`, config.siteUrl));
     r.cookies.set("sf_pp_state", "", { maxAge: 0, path: "/api/paypal/connect" });
     return r;
   };

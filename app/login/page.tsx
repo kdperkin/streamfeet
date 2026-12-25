@@ -25,6 +25,15 @@ export default function Login() {
   const submit = async () => {
     setMsg("");
     if (demo) return setMsg("Demo mode: accounts are off. You're browsing as a sample model.");
+    // The CEO signs in with a username, not an email: send that to the CEO login.
+    if (mode !== "reset" && email.trim() && !email.includes("@")) {
+      setBusy(true);
+      const j = await fetch("/api/ceo/login", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ username: email, password: pw }) }).then((r) => r.json()).catch(() => ({ error: "Couldn't reach the server" }));
+      if (j.ok) { location.href = "/ceo"; return; }
+      setBusy(false);
+      return setMsg(j.error === "Wrong username or password" ? "Wrong username or password. Fans and creators log in with their email." : j.error);
+    }
     if (!/^\S+@\S+\.\S+$/.test(email)) return setMsg("Enter a valid email");
     const fix = emailTypo(email);
     if (fix && mode !== "login") { setEmail(fix); return setMsg(`Did you mean ${fix}? We fixed it. Tap the button again.`); }
@@ -32,7 +41,7 @@ export default function Login() {
     setBusy(true);
     try {
       if (mode === "reset") {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/settings` });
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/settings/password` });
         return setMsg(error ? error.message : "Check your email for a reset link.");
       }
       if (pw.length < 8) return setMsg("Password must be at least 8 characters");
@@ -84,7 +93,7 @@ export default function Login() {
         </div>
       )}
       {mode === "reset" && <h1>Reset password</h1>}
-      <input type="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
       {mode !== "reset" && (
         <input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"}
           placeholder={mode === "signup" ? "Password (8+ characters)" : "Password"} value={pw} onChange={(e) => setPw(e.target.value)}

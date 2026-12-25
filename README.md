@@ -165,7 +165,7 @@ Code: `lib/paypal.ts` (PayPal API), `lib/fulfill.ts` (shared with CCBill), `app/
 
 ### Paying creators with PayPal
 
-Run `supabase/migrations/0012_crypto_topups_paypal_payouts.sql` first. It also moves payout accounts out of the public `profiles` table into `payout_accounts`.
+Run `supabase/migrations/0013_crypto_topups_paypal_payouts.sql` first. It also moves payout accounts out of the public `profiles` table into `payout_accounts`.
 
 - Creators pick PayPal under Settings → Payout account and enter their PayPal email. In `/ceo` you send it from PayPal and tap **Mark paid**. This works with no extra setup.
 - `PAYPAL_PAYOUTS=on` adds **Send with PayPal** in `/ceo`. PayPal must first enable Payouts for your business account, and the account needs a balance. Add the webhook events `PAYMENT.PAYOUTS-ITEM.*` and `PAYMENT.PAYOUTSBATCH.DENIED`. A payout PayPal couldn't deliver goes back to the creator's balance.
@@ -176,7 +176,7 @@ Run `supabase/migrations/0012_crypto_topups_paypal_payouts.sql` first. It also m
 
 Fans pick **Crypto** when they load coins and pay on NOWPayments' page. Coins arrive once the payment is `finished`, once per top-up, for the amount saved when checkout started. Short payments add no coins and are listed in `/ceo`.
 
-1. Run migration 0012.
+1. Run migration 0013.
 2. account.nowpayments.io: add a payout wallet, create an API key, and generate an IPN secret.
 3. Vercel (server only): `NOWPAYMENTS_API_KEY`, `NOWPAYMENTS_IPN_SECRET`. Redeploy. The webhook address is sent with every payment, so there is nothing to register.
 
