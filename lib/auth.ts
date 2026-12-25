@@ -15,7 +15,7 @@ export async function getMe(): Promise<Me> {
   const sb = await supabaseServer();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
-  const { data: p } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  const { data: p } = await sb.from("profiles").select("id, handle, role, is_banned, id_verification_status, content_consent_at").eq("id", user.id).maybeSingle();
   if (!p) return null;
   // Promote the owner's account once, so database rules (is_admin) also treat it as admin.
   if (p.role !== "admin" && isAdminEmail(user.email) && user.email_confirmed_at) {

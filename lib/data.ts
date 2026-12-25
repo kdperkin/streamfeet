@@ -5,6 +5,9 @@ import type { FeedItem, Model, Photo, Stream } from "./types";
 import { supabaseServer } from "./supabase/server";
 import { viewerCounts } from "./livekit";
 
+/** Everything about a person that others may see. Other profile columns are private (migration 0014), so never select("*"). */
+export const PROFILE_COLS = "id, handle, display_name, bio, avatar_url, role, id_verification_status, content_consent_at, is_banned, created_at";
+
 const hueFrom = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 
 function mapModel(p: any): Model {
@@ -47,8 +50,8 @@ export async function getFeed(): Promise<FeedItem[]> {
   }
   const sb = await supabaseServer();
   const [{ data: streams }, { data: photos }] = await Promise.all([
-    sb.from("streams").select("*, profiles!inner(*)").eq("status", "live").order("started_at", { ascending: false }).limit(20),
-    sb.from("photos").select("*, profiles!inner(*)").eq("status", "approved").order("created_at", { ascending: false }).limit(40),
+    sb.from("streams").select(`*, profiles!inner(${PROFILE_COLS})`).eq("status", "live").order("started_at", { ascending: false }).limit(20),
+    sb.from("photos").select(`*, profiles!inner(${PROFILE_COLS})`).eq("status", "approved").order("created_at", { ascending: false }).limit(40),
   ]);
   const counts = await viewerCounts((streams ?? []).map((s: any) => s.room_name));
   const live = (streams ?? []).map((s: any) => ({ kind: "live" as const, stream: mapStream(s, counts[s.room_name]), model: mapModel(s.profiles) }));
@@ -77,7 +80,7 @@ export async function getProfile(handle: string): Promise<{ model: Model; photos
     };
   }
   const sb = await supabaseServer();
-  const { data: p } = await sb.from("profiles").select("*").eq("handle", handle).maybeSingle();
+  const { data: p } = await sb.from("profiles").select(PROFILE_COLS).eq("handle", handle).maybeSingle();
   if (!p) {
     const mock = showMockups ? demoModels.find((m) => m.handle === handle) : undefined;
     if (!mock) return null;
@@ -104,7 +107,7 @@ export async function getStream(id: string): Promise<{ stream: Stream; model: Mo
     return { stream, model: demoModels.find((m) => m.id === stream.modelId)! };
   }
   const sb = await supabaseServer();
-  const { data } = await sb.from("streams").select("*, profiles!inner(*)").eq("id", id).maybeSingle();
+  const { data } = await sb.from("streams").select(`*, profiles!inner(${PROFILE_COLS})`).eq("id", id).maybeSingle();
   if (!data) return null;
   const counts = data.status === "live" ? await viewerCounts([data.room_name]) : {};
   return { stream: mapStream(data, counts[data.room_name]), model: mapModel((data as any).profiles) };
