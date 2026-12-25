@@ -17,7 +17,7 @@ export default function BottomNav({ meHandle }: { meHandle?: string }) {
   return (
     <nav className="nav">
       <Link href="/" aria-label="Home" title="Home" className={p === "/" ? "on" : ""}><span className="ico" aria-hidden="true">🏠</span></Link>
-      <Link href="/search" aria-label={`Search models${dots.live ? ", someone is live" : ""}`} title="Search models" className={p === "/search" ? "on" : ""}>
+      <Link href="/search" aria-label={`Explore${dots.live ? ", someone is live" : ""}`} title="Explore" className={p === "/search" || p.startsWith("/tag/") || p.startsWith("/p/") ? "on" : ""}>
         <span className="ico" aria-hidden="true">🔍</span>{dots.live && <i className="nav-dot" />}</Link>
       <Link href="/inbox" aria-label={`Messages${dots.messages ? ", unread" : ""}`} title="Messages" className={p.startsWith("/inbox") ? "on" : ""}>
         <span className="ico" aria-hidden="true">📬</span>{dots.messages && <i className="nav-dot" />}</Link>

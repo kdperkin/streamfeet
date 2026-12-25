@@ -18,6 +18,9 @@ export type Photo = {
   hue: number;          // demo placeholder art
   previewUrl?: string;  // real blurred preview (unblurred when free)
   mediaType?: "photo" | "video";
+  liked?: boolean;      // by the person looking
+  mentions?: string[];  // handles of the creators tagged in the caption
+  sharedBy?: { handle: string; note: string }; // another creator put this post on their page
   sample?: boolean;     // mockup post shown on the live site: not for sale, no real likes
 };
 
@@ -51,6 +54,10 @@ export type CreatorPlan = {
   proPriceCents: number; proMaxPosts: number | null; proMaxBytes: number;
   provider: "ccbill" | "paypal" | null; status: "active" | "cancelled" | "revoked" | null; periodEnd: string | null;
 };
+
+/** A creator sharing another creator's post, or shouting them out (no photo). Migration 0018. */
+export type Share = { id: string; note: string; at: string; by: Model; target: Model; photo?: Photo };
+export type Tag = { tag: string; posts: number }; // posts 0 = only sample posts use it
 
 export type FeedItem =
   | { kind: "photo"; photo: Photo; model: Model }

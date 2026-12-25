@@ -15,6 +15,10 @@ export async function POST(req: Request) {
   const db = supabaseAdmin();
   if (b.kind === "photo") await db.from("photos").update({ status: b.action === "approve" ? "approved" : "rejected" }).eq("id", b.id);
   if (b.kind === "report") await db.from("reports").update({ status: b.action === "action" ? "actioned" : "dismissed" }).eq("id", b.id);
+  if (b.kind === "report" && b.action === "action") {
+    const { data: r } = await db.from("reports").select("target_type, target_id").eq("id", b.id).maybeSingle();
+    if (r?.target_type === "share") await db.from("creator_shares").update({ removed: true }).eq("id", r.target_id);
+  }
   if (b.kind === "payout") await db.rpc("settle_payout", { p_id: b.id, p_paid: b.action === "paid", p_ref: b.ref ?? null });
   if (b.kind === "ban") await db.from("profiles").update({ is_banned: true }).eq("id", b.id);
   if (b.kind === "stream" && b.action === "end") {

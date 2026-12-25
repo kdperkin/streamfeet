@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { SearchHit } from "@/lib/data";
 import StorageMeter, { planFull } from "@/components/StorageMeter";
 import { isDemo } from "@/lib/config";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -42,6 +43,15 @@ export default function Upload() {
   const loadPlan = () => fetch("/api/creator-pro").then((r) => r.json()).then((j) => { if (!j.error) setPlan(j); }).catch(() => {});
   useEffect(() => { loadPlan(); }, []);
   const full = !!plan && planFull(plan);
+  // Typing @na at the end of the caption suggests verified creators to tag
+  const [people, setPeople] = useState<string[]>([]);
+  const at = /(?:^|\s)@([a-z0-9_]{1,24})$/i.exec(caption)?.[1];
+  useEffect(() => {
+    if (!at) return setPeople([]);
+    const t = setTimeout(() => fetch(`/api/search?q=${encodeURIComponent(at)}`).then((r) => r.json())
+      .then((j: SearchHit[]) => setPeople(Array.isArray(j) ? j.filter((h) => h.model.verified && h.model.handle !== at.toLowerCase()).slice(0, 5).map((h) => h.model.handle) : [])).catch(() => {}), 250);
+    return () => clearTimeout(t);
+  }, [at]);
   const isVideo = !!file?.type.startsWith("video/");
 
   const submit = async () => {
@@ -97,7 +107,9 @@ export default function Upload() {
         <input type="file" accept="image/*,video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         {file && <p className="muted">{isVideo ? "🎬 Video" : "📸 Photo"} · {(file.size / 1e6).toFixed(1)} MB</p>}
         <div style={{ height: 8 }} />
-        <input placeholder="Caption" value={caption} onChange={(e) => setCaption(e.target.value)} />
+        <input placeholder="Caption, #hashtags, @creators" maxLength={200} value={caption} onChange={(e) => setCaption(e.target.value)} />
+        {people.length > 0 && <div className="chips" style={{ marginTop: 8 }}>{people.map((h) => <button key={h} onClick={() => setCaption(caption.replace(/@[a-z0-9_]*$/i, `@${h} `))}>@{h}</button>)}</div>}
+        <p className="muted" style={{ margin: "8px 0 0" }}>Add hashtags like #pedicure so people find your post in Explore. Type @ to tag another creator.</p>
         <div className="tabs" style={{ margin: "12px 0 8px" }}>
           <button className={free ? "on" : ""} onClick={() => setFree(true)}>Free</button>
           <button className={!free ? "on" : ""} onClick={() => setFree(false)}>Locked (paid)</button>

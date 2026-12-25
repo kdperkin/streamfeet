@@ -25,6 +25,8 @@ export default function Settings() {
     creator
       ? ["For creators", [
         { icon: "📊", label: "Creator studio", href: "/creator", keys: "earnings dashboard sales" },
+        { icon: "📣", label: "Shout-outs and tags", href: "/creator/mentions", keys: "shares mentions tagged remove creators" },
+        { icon: "🎁", label: "Coins, unlocks and tickets", href: "/dashboard?view=fan", keys: "gifts wallet bought fan" },
         { icon: "🖼️", label: "Your posts", href: "/settings/posts", value: String(me.photos.length), keys: "photos videos delete upload" },
         { icon: "🎥", label: "Live settings", href: "/settings/live", keys: "comments blocked words gifts goal moderators mute" },
         { icon: "🏦", label: "Payouts", href: "/settings/payouts", value: me.payoutMethod ? "Connected" : "Not set", keys: "bank paypal paxum money withdraw" },

@@ -44,6 +44,11 @@ export default async function Admin() {
     await closeDeadLives();
     const sb = supabaseAdmin(); // password-only CEO login has no Supabase user, so use the server key
     reports = (await sb.from("reports").select("*").eq("status", "open").order("created_at", { ascending: false }).limit(100)).data ?? [];
+    const shareIds = reports.filter((r) => r.target_type === "share").map((r) => r.target_id);
+    if (shareIds.length) {
+      const { data: sh } = await sb.from("creator_shares").select("id, note, by:profiles!creator_shares_creator_id_fkey(handle), target:profiles!creator_shares_target_id_fkey(handle)").in("id", shareIds);
+      reports = reports.map((r) => { const s: any = sh?.find((x) => x.id === r.target_id); return s ? { ...r, share: `@${s.by?.handle} about @${s.target?.handle}: “${s.note}”` } : r; });
+    }
     // ID photos: private bucket, 5-minute signed links
     const db = supabaseAdmin();
     const subs = (await db.from("id_verifications").select("id, created_at, front_path, back_path, selfie_path, profiles!id_verifications_user_id_fkey(handle)")
@@ -147,8 +152,9 @@ export default async function Admin() {
       {reports.map((r) => (
         <div className="card" key={r.id}>
           <div className="row"><b>{r.reason.replace("_", " ")}</b><span className="status">{r.target_type}</span></div>
+          {r.share && <p>{r.share}</p>}
           <p className="muted">{r.details || "No details"}</p>
-          <AdminActions kind="report" id={r.id} actions={[["action", "Take action"], ["dismiss", "Dismiss"]]} />
+          <AdminActions kind="report" id={r.id} actions={[["action", r.target_type === "share" ? "Take it down" : "Take action"], ["dismiss", "Dismiss"]]} />
         </div>
       ))}
       <h2 id="payouts">Payouts to approve ({payouts.length})</h2>
@@ -169,7 +175,7 @@ export default async function Admin() {
         </div>
       )}
       <h2 id="photos">Photos to verify ({pending.length})</h2>
-      <p className="muted">Check: feet only, from a verified model, nobody else in frame, nothing stolen or illegal. Tap a photo to open it full size.</p>
+      <p className="muted">Check: feet only, from a verified model, nobody else in frame, nothing stolen or illegal, and hashtags that fit. Tap a photo to open it full size.</p>
       {pending.map((p) => (
         <div className="card" key={p.id}>
           <div className="row"><b>@{p.profiles?.handle}</b><span>${(p.price_cents / 100).toFixed(2)}</span></div>
