@@ -2,7 +2,7 @@ import Link from "next/link";
 import { BecomeCreator } from "@/components/CreatorOnly";
 import GoLive from "@/components/GoLive";
 import { getMe } from "@/lib/auth";
-import { isDemo, liveEnabled } from "@/lib/config";
+import { isDemo, liveEnabled, recordingEnabled } from "@/lib/config";
 import { supabaseServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
@@ -29,5 +29,5 @@ export default async function GoLivePage() {
       </div>
     );
   }
-  return <GoLive demo={isDemo} canPublish={me.canPublish} handle={me.handle} />;
+  return <GoLive demo={isDemo} recording={isDemo || recordingEnabled} canPublish={me.canPublish} handle={me.handle} />;
 }

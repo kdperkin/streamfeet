@@ -9,9 +9,9 @@ type Phase = "preview" | "starting" | "live" | "ended";
 
 /**
  * The one-button studio. Model opens this on their phone, sees the selfie camera,
- * taps GO LIVE. Recording starts automatically and is kept while it is one of their 3 newest lives.
+ * taps GO LIVE. If recording is set up it starts automatically and is kept while it is one of their 3 newest lives.
  */
-export default function GoLive({ demo, canPublish, handle }: { demo: boolean; canPublish: boolean; handle: string }) {
+export default function GoLive({ demo, recording, canPublish, handle }: { demo: boolean; recording: boolean; canPublish: boolean; handle: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewStream = useRef<MediaStream | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -20,7 +20,7 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
   const [title, setTitle] = useState("");
   const [access, setAccess] = useState<"free" | "paid">("free");
   const [price, setPrice] = useState(5);
-  const [streamId, setStreamId] = useState("");
+  const activeStream = useRef(""); // the live that is open on the server right now, if any
   const [secs, setSecs] = useState(0);
   const [likes, setLikes] = useState(0);
   const [viewers, setViewers] = useState(0);
@@ -56,15 +56,31 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
     return () => { clearInterval(a); clearInterval(b); };
   }, [demo, phase, heart, toast, gift]);
 
+  /** Closes the live on the server so it never stays listed with nobody in it. The beacon still sends while the page is closing. */
+  const closeStream = (leaving = false) => {
+    const id = activeStream.current;
+    if (!id) return;
+    activeStream.current = "";
+    const body = JSON.stringify({ streamId: id });
+    if (leaving) { navigator.sendBeacon("/api/livekit/end", new Blob([body], { type: "application/json" })); return; }
+    return fetch("/api/livekit/end", { method: "POST", headers: { "content-type": "application/json" }, body }).catch(() => {});
+  };
+  // Closed the tab or tapped away without END
+  useEffect(() => {
+    const leave = () => { closeStream(true); roomRef.current?.disconnect(); };
+    window.addEventListener("pagehide", leave);
+    return () => { window.removeEventListener("pagehide", leave); leave(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const goLive = async () => {
     setErr(""); setPhase("starting");
     const r = await fetch("/api/livekit/token", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "start", title, access, priceCents: Math.round(price * 100) }) });
-    const j = await r.json();
+      body: JSON.stringify({ action: "start", title, access, priceCents: Math.round(price * 100) }) }).catch(() => null);
+    const j = (await r?.json().catch(() => null)) ?? { error: "Couldn't reach the server. Try again." };
     if (j.error) { setErr(j.error); setPhase("preview"); return; }
-    setStreamId(j.streamId);
     if (j.demo) { setPhase("live"); return; } // demo keeps local preview running
 
+    activeStream.current = j.streamId;
     previewStream.current?.getTracks().forEach((t) => t.stop());
     const room = new Room({ adaptiveStream: true, dynacast: true });
     roomRef.current = room;
@@ -83,12 +99,14 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
       if (cam && videoRef.current) cam.attach(videoRef.current);
       setPhase("live");
     } catch (e) {
+      room.disconnect();
+      await closeStream();
       setErr("Couldn't connect. Check your signal and try again."); setPhase("preview");
     }
   };
 
   const end = async () => {
-    await fetch("/api/livekit/end", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ streamId }) });
+    await closeStream();
     roomRef.current?.disconnect();
     previewStream.current?.getTracks().forEach((t) => t.stop());
     setPhase("ended");
@@ -123,7 +141,7 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
           <div style={{ fontSize: 56 }}>🎉</div>
           <h1>Great stream!</h1>
           <p className="muted">{mmss} live · ♥ {likes.toLocaleString()} likes · {viewers} viewers</p>
-          <p>Your <b>3 newest lives</b> stay on your profile. Older ones are deleted automatically.</p>
+          {recording && <p>Your <b>3 newest lives</b> stay on your profile. Older ones are deleted automatically.</p>}
           <Link href={`/u/${handle}`} className="cta">View my profile</Link>
           <div><button className="cta ghost" onClick={() => { setSecs(0); setLikes(0); setViewers(0); setPhase("preview"); }}>Go live again</button></div>
         </div>
@@ -162,8 +180,8 @@ export default function GoLive({ demo, canPublish, handle }: { demo: boolean; ca
           ? <button className="go-btn end" onClick={end}>END</button>
           : <button className="go-btn" onClick={goLive} disabled={phase === "starting"}>{phase === "starting" ? "…" : "GO LIVE"}</button>}
         <span className="muted" style={{ textShadow: "0 1px 3px #000", color: "#ddd" }}>
-          {phase === "live" ? `${access === "paid" ? `Paid live · $${price} to join · ` : ""}Recording · your 3 newest lives stay on your profile`
-            : access === "paid" ? `Fans pay $${price} to join. You keep $${(price * 0.8).toFixed(2)} each.` : "Your live is recorded. Your 3 newest lives stay on your profile"}
+          {phase === "live" ? `${access === "paid" ? `Paid live · $${price} to join · ` : ""}${recording ? "Recording · your 3 newest lives stay on your profile" : "You're live"}`
+            : access === "paid" ? `Fans pay $${price} to join. You keep $${(price * 0.8).toFixed(2)} each.` : recording ? "Your live is recorded. Your 3 newest lives stay on your profile" : "Fans can watch while you're live. Lives aren't saved yet."}
         </span>
       </div>
       {demo && <div className="demo-flag">DEMO · camera preview only</div>}
