@@ -1,20 +1,21 @@
 import { NextResponse } from "next/server";
 import { getMe } from "@/lib/auth";
 import { isDemo } from "@/lib/config";
+import { isEmail, PAYOUT_METHODS } from "@/lib/payout-methods";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
-const METHODS = ["paxum", "bank_wire", "ach", "crypto_usdc"];
-
-/** Model saves where to be paid. Payouts run from the earnings ledger (manual or scheduled). */
+/** Model saves where to be paid. Stored in payout_accounts, which only the model and admins can read. */
 export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   if (isDemo) return NextResponse.json({ ok: true, demo: true });
   const me = await getMe();
   if (!me || me.role !== "model") return NextResponse.json({ error: "Models only" }, { status: 403 });
-  if (!METHODS.includes(b.method) || !String(b.destination ?? "").trim())
+  const destination = String(b.destination ?? "").trim().slice(0, 200);
+  if (!Object.hasOwn(PAYOUT_METHODS, String(b.method)) || !destination)
     return NextResponse.json({ error: "Pick a payout method and enter details" }, { status: 400 });
-  const { error } = await supabaseAdmin().from("profiles").update({ payout_method: b.method,
-    payout_destination: String(b.destination).slice(0, 200), payouts_enabled: true }).eq("id", me.id);
-  if (error) { console.error("payout save", error.message); return NextResponse.json({ error: "Couldn't save your payout account. Try again later." }, { status: 500 }); }
+  if (b.method === "paypal" && !isEmail(destination))
+    return NextResponse.json({ error: "Enter the email you use for PayPal" }, { status: 400 });
+  const { error } = await supabaseAdmin().rpc("save_payout_account", { p_user: me.id, p_method: b.method, p_destination: destination });
+  if (error) { console.error("payout details", error.message); return NextResponse.json({ error: "Couldn't save. Try again." }, { status: 500 }); }
   return NextResponse.json({ ok: true });
 }

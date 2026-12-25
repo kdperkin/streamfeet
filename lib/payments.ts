@@ -36,6 +36,12 @@ export function ccbillSubscribeUrl(priceCents: number, pass: Record<string, stri
   return `https://api.ccbill.com/wap-frontflex/flexforms/${process.env.CCBILL_FLEXFORM_ID}?${q}`;
 }
 
+/** What CCBill actually billed, in cents. Never use the X- values for money: a buyer can edit them in the checkout link. */
+export function ccbillPaidCents(body: Record<string, string>) {
+  const cents = Math.round(Number(body.subscriptionInitialPrice ?? body.billedInitialPrice) * 100);
+  return Number.isFinite(cents) && cents > 0 ? cents : 0;
+}
+
 /** CCBill documents IP allowlisting (no signature) for webhooks. */
 const RANGES = ["64.38.212.", "64.38.215.", "64.38.240.", "64.38.241."];
 export function fromCcbill(req: Request) {

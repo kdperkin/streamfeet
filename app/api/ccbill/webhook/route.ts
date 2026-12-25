@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { fulfillPhoto, fulfillTicket, fulfillTopup, reverseSale } from "@/lib/fulfill";
 import { endRenewals, renewCcbillPro, revokePro, startCcbillPro } from "@/lib/creator-pro";
-import { fromCcbill } from "@/lib/payments";
+import { ccbillPaidCents, fromCcbill } from "@/lib/payments";
 
 /**
  * CCBill Admin → Account Info → Webhooks → https://YOUR-SITE/api/ccbill/webhook  (JSON or form-encoded)
@@ -19,9 +19,11 @@ export async function POST(req: Request) {
   const txn = body.transactionId ?? body.subscriptionId ?? "";
 
   if (event === "NewSaleSuccess") {
-    if (x("kind") === "photo") await fulfillPhoto(x("user_id"), x("photo_id"), txn);
-    if (x("kind") === "ticket") await fulfillTicket(x("stream_id"), x("user_id"), txn, "ccbill");
-    if (x("kind") === "topup") await fulfillTopup(x("user_id"), Number(x("cents")), txn);
+    const paid = ccbillPaidCents(body); // from CCBill, not from the link
+    if (!paid && x("kind") !== "pro") console.error("ccbill: sale without a billed price, nothing granted", txn);
+    if (x("kind") === "photo") await fulfillPhoto(x("user_id"), x("photo_id"), txn, paid);
+    if (x("kind") === "ticket") await fulfillTicket(x("stream_id"), x("user_id"), txn, "ccbill", paid);
+    if (x("kind") === "topup" && paid) await fulfillTopup(x("user_id"), paid, txn);
     if (x("kind") === "pro") await startCcbillPro(x("user_id"), body);
   }
   if (event === "RenewalSuccess") await renewCcbillPro(body);

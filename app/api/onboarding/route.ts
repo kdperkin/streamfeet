@@ -40,11 +40,13 @@ export async function POST(req: Request) {
   let handle = mine?.handle ?? base; // keep an existing handle when re-saving
   let error: { code?: string; message?: string } | null = null;
   for (let i = 0; i < 5; i++) {
-    ({ error } = await sb.from("profiles").upsert({
-      id: user.id, handle, display_name: typed,
+    const row = {
+      handle, display_name: typed,
       bio: b.bio ?? "", role: isModel ? "model" : "buyer",
       birthdate: b.birthdate, age_confirmed_at: new Date().toISOString(),
-    }));
+    };
+    // Not upsert: that needs read access to birthdate, which is private (migration 0014)
+    ({ error } = mine ? await sb.from("profiles").update(row).eq("id", user.id) : await sb.from("profiles").insert({ id: user.id, ...row }));
     if (error?.code !== "23505" || !/handle/.test(error.message ?? "")) break;
     handle = withSuffix(base); // name taken: try kevo_gravey_4821 and so on
   }

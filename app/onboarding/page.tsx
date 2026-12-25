@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import PayoutAccount from "@/components/PayoutAccount";
 import { safeNext } from "@/lib/signin";
 import { toHandle } from "@/lib/handle";
 import { CONSENT_INTRO, CONSENT_KEYS, CONSENT_SECTIONS, CONSENT_TITLE, CONSENT_VERSION } from "@/lib/consent";
@@ -41,13 +42,6 @@ export default function Onboarding() {
     if (j.error) return setMsg(`${j.error} (finish steps 1–2 first)`);
     location.href = "/verify";
   };
-  const [payMethod, setPayMethod] = useState("paxum");
-  const [payDest, setPayDest] = useState("");
-  const payouts = async () => {
-    const j = await post("/api/payout-details", { method: payMethod, destination: payDest });
-    setMsg(j.error ?? (j.demo ? "Payout details saved (demo mode)." : "Payout details saved."));
-  };
-
   return (
     <div className="page">
       <h1>Set up your account</h1>
@@ -92,13 +86,7 @@ export default function Onboarding() {
           <div className="card">
             <div className="row"><h2 style={{ margin: 0 }}>4. Get paid</h2><span className="status">Required to sell</span></div>
             <p className="muted">You keep 80% of photo sales and gifts. Paid out weekly.</p>
-            <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
-              <option value="paxum">Paxum</option><option value="ach">US bank (ACH)</option>
-              <option value="bank_wire">Bank wire</option><option value="crypto_usdc">USDC wallet</option>
-            </select>
-            <div style={{ height: 8 }} />
-            <input placeholder="Account email, number, or wallet address" value={payDest} onChange={(e) => setPayDest(e.target.value)} />
-            <button className="cta" onClick={payouts}>🏦 Save payout details</button>
+            {saved ? <PayoutAccount /> : <p className="muted">PayPal, Paxum, US bank, wire or USDC. Save your profile below first, then add it here.</p>}
           </div>
         </>
       )}
