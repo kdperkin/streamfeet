@@ -17,7 +17,8 @@ export async function POST(req: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return NextResponse.json({ error: "Enter a valid email" }, { status: 400 });
   if (password.length < 8 || password.length > 72) return NextResponse.json({ error: "Password must be 8 to 72 characters" }, { status: 400 });
 
-  const { error } = await supabaseAdmin().auth.admin.createUser({ email, password, email_confirm: true });
+  const referral = typeof b.referral === "string" && /^[a-z0-9][a-z0-9_-]{2,39}$/.test(b.referral) ? b.referral : null;
+  const { error } = await supabaseAdmin().auth.admin.createUser({ email, password, email_confirm: true, user_metadata: referral ? { sf_ref: referral } : {} });
   if (error) {
     if (/already|registered|exists/i.test(error.message)) return NextResponse.json({ error: "exists" }, { status: 409 });
     console.error("signup failed", error.message);
