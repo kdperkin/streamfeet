@@ -52,13 +52,13 @@ revoke all on function public.affiliate_pending(uuid), public.affiliate_decide(u
 grant execute on function public.affiliate_pending(uuid), public.affiliate_decide(uuid,uuid,boolean,text,date,text,text,date,text),
   public.submit_creator_documents(uuid,text,text,text) to service_role;
 -- A stale CEO or affiliate tab cannot overwrite another review.
-create function affiliate_private.guard_decision() returns trigger language plpgsql set search_path='' as $
+create function affiliate_private.guard_decision() returns trigger language plpgsql set search_path='' as $$
 begin
   if old.status <> 'submitted' and new.status is distinct from old.status then
     raise exception 'already reviewed';
   end if;
   return new;
-end $;
+end $$;
 create trigger guard_review before update of status on public.id_verifications
   for each row execute function affiliate_private.guard_decision();
 commit;
