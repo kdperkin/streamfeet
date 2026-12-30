@@ -1,3 +1,4 @@
+import { fanPass } from "@/lib/affiliate-access";
 import { notFound, redirect } from "next/navigation";
 import LiveRoom from "@/components/LiveRoom";
 import { isDemo } from "@/lib/config";
@@ -15,7 +16,7 @@ export default async function WatchLive({ params }: { params: Promise<{ id: stri
   if (!hasAccess && !isDemo) {
     const sb = await supabaseServer();
     const { data: { user } } = await sb.auth.getUser();
-    if (user) hasAccess = !!(await sb.rpc("has_stream_access", { p_stream: id, p_user: user.id })).data;
+    if (user) hasAccess = !!(await sb.rpc("has_stream_access", { p_stream: id, p_user: user.id })).data || await fanPass(user.id,s.model.id);
   }
   const following = await getFollowing().catch(() => null);
   return <LiveRoom stream={s.stream} model={s.model} demo={isDemo} hasAccess={hasAccess} following={following && following.includes(s.model.id)} />;

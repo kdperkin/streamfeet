@@ -11,15 +11,14 @@ const notices: Record<string, string> = {
   saved: "Link saved.", denied: "Please sign in again."
 };
 
-export default function Portal({ links, manage, notice }: {
-  links: Campaign[]; manage: (data: FormData) => Promise<void>; notice?: string
+export default function Portal({ fan, review, links, manage, notice }: {
+  fan:boolean; review:boolean; links: Campaign[]; manage: (data: FormData) => Promise<void>; notice?: string
 }) {
   const [origin, setOrigin] = useState("");
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [demo, setDemo] = useState("");
-  const [following, setFollowing] = useState(false);
   useEffect(() => { setOrigin(location.origin); }, []);
   const people = links.flatMap(l => l.people.map(p => ({ ...p, code: l.code })))
     .filter(p => (!filter || p.code === filter) && p.handle.toLowerCase().includes(search.trim().toLowerCase()))
@@ -90,15 +89,13 @@ export default function Portal({ links, manage, notice }: {
       <small>{p.creator?"Creator":"Fan"} · Joined {p.joined.slice(0,10)} via {p.code}</small>
       <div className="line">Earnings <b>{usd(p.cents)}</b></div>
     </details>)}
-    <h2>Demo views</h2>
-    <div className="line">{["Fan","Creator"].map(v=><button key={v} aria-pressed={demo===v}
-      className={demo===v?"primary":""} onClick={()=>setDemo(demo===v?"":v)}>{v} demo</button>)}</div>
-    {demo && <section className="box"><small>Sample data · {demo} preview</small>
-      {demo==="Fan" ? <><h2>Explore creators</h2><div className="line">@studio_demo
-        <button onClick={()=>setFollowing(!following)}>{following?"Following":"Follow"}</button></div>
-        <p>New collection · 6 photos</p><small>Next live · Friday at 7 PM</small></> :
+    <h2>Account tools</h2>
+    {fan && <a href="/affiliate/fan" className="cta full">Fan view · Included access</a>}
+    {review && <a href="/affiliate/reviews" className="cta ghost full">Review referred creators’ IDs</a>}
+    <button onClick={()=>setDemo(demo?"":"Creator")}>Creator demo</button>
+    {demo && <section className="box"><small>Sample data · Creator preview</small>
         <><h2>Creator studio</h2><div className="sum">$80.00</div><small>Photo earnings $55 · Gifts $25</small>
-          <details><summary>Latest collection</summary><p>6 photos · 11 unlocks · $55 earned</p></details></>}
+          <details><summary>Latest collection</summary><p>6 photos · 11 unlocks · $55 earned</p></details></>
       <button onClick={()=>setDemo("")}>Close preview</button>
     </section>}
   </main>;

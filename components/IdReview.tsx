@@ -4,13 +4,13 @@ import { useState } from "react";
 type Sub = { id: string; handle: string; created_at: string; front?: string; back?: string; selfie?: string };
 
 /** One ID submission: compare the selfie to the ID, type in what the ID says, approve or reject. */
-export default function IdReview({ sub }: { sub: Sub }) {
+export default function IdReview({ sub, affiliate = false }: { sub: Sub; affiliate?: boolean }) {
   const [f, setF] = useState({ legalName: "", dob: "", idType: "drivers_license", last4: "", expiry: "", reason: "" });
   const [done, setDone] = useState("");
   const [err, setErr] = useState("");
   const send = async (approve: boolean) => {
     setErr("");
-    const j = await fetch("/api/admin/verify", { method: "POST", headers: { "content-type": "application/json" },
+    const j = await fetch(affiliate ? "/api/affiliate/verify" : "/api/admin/verify", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: sub.id, approve, ...f }) }).then((r) => r.json());
     if (j.error) return setErr(j.error);
     setDone(approve ? "Approved ✓" : "Rejected");

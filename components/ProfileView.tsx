@@ -11,8 +11,8 @@ import ShareCard from "./ShareCard";
 import ShareSheet from "./ShareSheet";
 
 
-export default function ProfileView({ model, photos, live, replays, demo, isMe, isFan, followers = null, following = false, shares = [], canShare, meId }:
-  { model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean; isFan?: boolean; followers?: number | null; following?: boolean; shares?: Share[]; canShare?: boolean; meId?: string }) {
+export default function ProfileView({ complimentary, model, photos, live, replays, demo, isMe, isFan, followers = null, following = false, shares = [], canShare, meId }:
+  { complimentary?: boolean; model: Model; photos: Photo[]; live?: Stream; replays: Stream[]; demo: boolean; isMe?: boolean; isFan?: boolean; followers?: number | null; following?: boolean; shares?: Share[]; canShare?: boolean; meId?: string }) {
   const [tab, setTab] = useState<"photos" | "replays" | "shares">("photos");
   const [shout, setShout] = useState(false);
   const [open, setOpen] = useState<React.ComponentProps<typeof MediaViewer>["item"] | null>(null);
@@ -56,7 +56,7 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe, 
       </div>
       {live && (
         <Link href={`/live/${live.id}`} className="banner">
-          <span className="live-pill" style={{ background: "#fff", color: "var(--live)" }}>● LIVE</span>{live.title || "Live now"}{live.access === "paid" ? ` · 🔒 ${money(live.priceCents ?? 0)}` : ""} ›
+          <span className="live-pill" style={{ background: "#fff", color: "var(--live)" }}>● LIVE</span>{live.title || "Live now"}{complimentary ? " · Included" : live.access === "paid" ? ` · 🔒 ${money(live.priceCents ?? 0)}` : ""} ›
         </Link>
       )}
       <div className="tabs">
@@ -72,7 +72,7 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe, 
               {p.previewUrl ? <img src={p.previewUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 : <span style={{ filter: "blur(8px)" }}>🦶</span>}
               {p.mediaType === "video" && <span className="exp">▶ Video</span>}
-              <div className="lock">{p.sample ? <span>Sample</span> : <><span>{p.priceCents === 0 ? "Free" : `🔒 ${money(p.priceCents)}`}</span><span>♥ {p.likes}</span></>}</div>
+              <div className="lock">{p.sample ? <span>Sample</span> : <><span>{complimentary ? "Included" : p.priceCents === 0 ? "Free" : `🔒 ${money(p.priceCents)}`}</span><span>♥ {p.likes}</span></>}</div>
             </button>
           ))}
         </div>
@@ -85,7 +85,7 @@ export default function ProfileView({ model, photos, live, replays, demo, isMe, 
               <button key={s.id} className="tile" style={{ background: artBg(s.hue) }}
                 onClick={() => demo ? setPlaying(s) : setOpen({ kind: "replay", id: s.id, title: s.title, priceCents: s.priceCents ?? 0, isVideo: true })}>
                 <span>▶</span>
-                <span className="exp">{s.access === "paid" ? `🔒 ${money(s.priceCents ?? 0)}` : "Free"}</span>
+                <span className="exp">{complimentary ? "Included" : s.access === "paid" ? `🔒 ${money(s.priceCents ?? 0)}` : "Free"}</span>
                 <div className="lock"><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span></div>
               </button>
             ))}

@@ -1,3 +1,4 @@
+import { fanPass } from "@/lib/affiliate-access";
 import { after, NextResponse } from "next/server";
 import { getMe } from "@/lib/auth";
 import { isDemo, liveEnabled, recordingEnabled } from "@/lib/config";
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
     if (blocked) return NextResponse.json({ error: "Unavailable" }, { status: 403 });
     // Paid live: viewer needs a ticket (bought from wallet or by card)
     const { data: allowed } = await db.rpc("has_stream_access", { p_stream: body.streamId, p_user: me.id });
-    if (!allowed) return NextResponse.json({ needsTicket: true, error: "This is a paid live" }, { status: 402 });
+    if (!allowed && !(await fanPass(me.id, s.model_id))) return NextResponse.json({ needsTicket: true, error: "This is a paid live" }, { status: 402 });
     // For the creator's stats: each person counts once per live
     if (me.id !== s.model_id) after(async () => {
       const { error } = await db.from("live_views").upsert({ stream_id: body.streamId, user_id: me.id }, { ignoreDuplicates: true });

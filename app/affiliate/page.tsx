@@ -1,3 +1,4 @@
+import { affiliatePermissions } from "@/lib/affiliate-access";
 import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { isDemo } from "@/lib/config";
@@ -53,5 +54,6 @@ export default async function Affiliate({ searchParams }: {
   const result = auth && await auth.db.rpc("affiliate_overview", { member: auth.id });
   if (!result || result.error) return <main className="page"><h1>Referral data unavailable</h1>
     <a href="/affiliate">Try again</a> · <a href="/login?next=/affiliate">Sign in</a></main>;
-  return <Portal links={result.data ?? []} manage={manage} notice={(await searchParams).notice} />;
+  const access = await affiliatePermissions().catch(() => null);
+  return <Portal fan={!!access?.fan} review={!!access?.review} links={result.data ?? []} manage={manage} notice={(await searchParams).notice} />;
 }
