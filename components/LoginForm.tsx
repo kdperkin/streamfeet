@@ -36,7 +36,17 @@ export default function LoginForm() {
   const submit = async () => {
     setMsg("");
     if (demo) return setMsg("Demo mode: accounts are off. You're browsing as a sample model.");
-    // The CEO signs in with a username, not an email: send that to the CEO login.
+    if (mode !== "reset" && email.trim().toUpperCase() === "CFO") {
+      setBusy(true);
+      const response = await fetch("/api/affiliate/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: email.trim(), password: pw }),
+      }).catch(() => null);
+      setBusy(false);
+      if (response?.ok) { location.href = "/affiliate"; return; }
+      return setMsg(response?.status === 401 ? "Wrong username or password." : "Affiliate sign-in unavailable.");
+    }
+    // Other username logins use the existing CEO endpoint.
     if (mode !== "reset" && email.trim() && !email.includes("@")) {
       setBusy(true);
       const j = await fetch("/api/ceo/login", { method: "POST", headers: { "content-type": "application/json" },
@@ -110,7 +120,7 @@ export default function LoginForm() {
         </div>
       )}
       {mode === "reset" && <h1>Reset password</h1>}
-      <input type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" placeholder="Email or username" value={email} onChange={(e) => setEmail(e.target.value)} />
       {mode !== "reset" && (
         <input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"}
           placeholder={mode === "signup" ? "Password (8+ characters)" : "Password"} value={pw} onChange={(e) => setPw(e.target.value)}
