@@ -1,11 +1,10 @@
 import { randomBytes } from "node:crypto";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import AdminGate from "@/components/AdminGate";
 import LinkShare from "@/components/LinkShare";
-import { adminAccess } from "@/lib/admin-access";
-import { CEO_COOKIE, ceoFromToken, type CeoId } from "@/lib/ceo-session";
+import type { CeoId } from "@/lib/ceo-session";
+import { ceoWho } from "@/lib/ceo-who";
 import { config, isDemo } from "@/lib/config";
 import { fmtDate } from "@/lib/consent-records";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -18,15 +17,9 @@ const notices: Record<string, string> = {
   invalid: "Use 3 to 40 letters, numbers, dashes or underscores.", taken: "That name is taken. Try another one.", failed: "That didn't work. Try again.",
 };
 
-/** Which CEO login is using this page. An admin account counts as the main CEO. */
-async function who(): Promise<CeoId | null> {
-  if (isDemo || !(await adminAccess()).ok) return null;
-  return (await ceoFromToken((await cookies()).get(CEO_COOKIE)?.value)) ?? "ceo";
-}
-
 async function manage(form: FormData) {
   "use server";
-  const me = await who();
+  const me = await ceoWho();
   if (!me) redirect("/ceo/login?next=/ceo/links");
   const db = supabaseAdmin();
   const action = form.get("action");
@@ -49,7 +42,7 @@ type Row = { code: string; active: boolean; ceo_login: CeoId; affiliate_referral
 /** Link generator: make a sign-up link, share it, and see who joined through it. */
 export default async function Links({ searchParams }: { searchParams: Promise<{ notice?: string }> }) {
   if (isDemo) return <div className="page"><h1>Sign-up links</h1><p className="muted">Links need the live database.</p></div>;
-  const me = await who();
+  const me = await ceoWho();
   if (!me) return <AdminGate next="/ceo/links" />;
   const { notice = "" } = await searchParams;
   const db = supabaseAdmin();
@@ -69,6 +62,7 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
     <div className="page">
       <div className="row"><h1 style={{ margin: 0 }}>Sign-up links</h1><Link href="/ceo" className="cta ghost">Back</Link></div>
       <p className="muted">Make a link and share it. Fans and creators can both join with it. You've brought in <b>{mine}</b> so far.</p>
+      <p><Link href="/ceo/models" className="cta ghost" style={{ marginTop: 0 }}>Track my models</Link></p>
       <form className="card" action={manage}>
         <input name="code" aria-label="Link name" placeholder="Name your link (optional)" maxLength={40} autoCapitalize="none" autoComplete="off" />
         <button className="cta full" name="action" value="create">Make a link</button>

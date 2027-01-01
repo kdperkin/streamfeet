@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 export type PlatformEarnings = { spent: number; creators: number; ours: number; ours30: number; gifts: number; tickets: number; photos: number };
 
 /** Adds up a column over a whole table, 1000 rows at a time (Supabase's page limit). */
-async function rows(table: string, cols: string, order: string[]): Promise<any[]> {
+export async function rows(table: string, cols: string, order: string[]): Promise<any[]> {
   const out: any[] = [];
   for (let from = 0; ; from += 1000) {
     let q = supabaseAdmin().from(table).select(cols);

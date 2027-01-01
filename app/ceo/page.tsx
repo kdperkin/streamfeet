@@ -122,6 +122,10 @@ export default async function Admin() {
         <p className="muted">Make a link to share, and see who joined through it.</p>
       </div>
       <div className="card">
+        <div className="row"><h2 style={{ margin: 0 }}>My models</h2><Link href="/ceo/models" className="cta ghost">Open</Link></div>
+        <p className="muted">Follow every model who signed up: what they still need to do, posts, lives and earnings.</p>
+      </div>
+      <div className="card">
         <div className="row"><h2 style={{ margin: 0 }}>Sign-ups</h2><Link href="/ceo/signups" className="cta ghost">View all</Link></div>
         <p className="muted">Every account that has signed up, newest first, with CSV export.</p>
       </div>
