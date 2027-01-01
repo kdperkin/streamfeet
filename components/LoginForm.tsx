@@ -110,7 +110,7 @@ export default function LoginForm() {
     <div className="page" style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "center" }}><Logo /></div>
       {referral && mode !== "reset" && <div className="muted">
-        Creator invitation · {referral}. If you join through an active link, your referrer can see your handle, signup date and earnings.
+        You're invited · {referral}. If you join through an active link, your referrer can see your handle, signup date and earnings.
         {" "}<a href="/login">Join without referral</a>
       </div>}
       {mode !== "reset" && (

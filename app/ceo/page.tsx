@@ -118,6 +118,10 @@ export default async function Admin() {
         <a href="#reports" className="cta ghost" style={{ marginTop: 0 }}>Reports ({reports.length})</a>
       </div>
       <div className="card">
+        <div className="row"><h2 style={{ margin: 0 }}>Sign-up links</h2><Link href="/ceo/links" className="cta ghost">Open</Link></div>
+        <p className="muted">Make a link to share, and see who joined through it.</p>
+      </div>
+      <div className="card">
         <div className="row"><h2 style={{ margin: 0 }}>Sign-ups</h2><Link href="/ceo/signups" className="cta ghost">View all</Link></div>
         <p className="muted">Every account that has signed up, newest first, with CSV export.</p>
       </div>
